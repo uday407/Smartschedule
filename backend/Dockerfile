@@ -1,9 +1,14 @@
-# Ultra-fast single-stage runtime Dockerfile for Render Cloud
+# Multi-stage Dockerfile for Render / Docker Cloud Deployments
+FROM maven:3.9.6-eclipse-temurin-17 AS builder
+WORKDIR /app
+COPY pom.xml .
+COPY src ./src
+RUN mvn clean package -DskipTests -B --no-transfer-progress
+
 FROM eclipse-temurin:17-jre-alpine
 WORKDIR /app
 VOLUME /tmp
-COPY app.jar app.jar
+COPY --from=builder /app/target/*.jar app.jar
 ENV JAVA_OPTS="-Xmx384m -Xms256m"
 EXPOSE 8080
-ENTRYPOINT ["java", "-Xmx356m", "-Xms128m", "-jar", "app.jar"]
-
+ENTRYPOINT ["java", "-Xmx384m", "-Xms128m", "-jar", "app.jar"]
