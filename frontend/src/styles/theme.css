@@ -1098,13 +1098,23 @@ textarea:focus-visible {
     top: 60px;
     left: 0;
     height: calc(100vh - 60px);
-    z-index: 160;
+    height: calc(100dvh - 60px);
+    z-index: 195;
     transform: translateX(-100%);
     width: 260px;
+    padding-bottom: 84px;
     box-shadow: 6px 0 24px rgba(15, 23, 42, 0.18);
   }
   .sidebar.open { transform: translateX(0); }
+  .sidebar-overlay { z-index: 192; }
   .sidebar-overlay.open { display: block; }
+  .sidebar-footer {
+    margin-top: 12px;
+    padding-top: 12px;
+  }
+  .sidebar-campus-card {
+    display: none;
+  }
   .main-content {
     padding: 14px 12px 84px;
     overflow-x: hidden;
