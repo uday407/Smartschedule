@@ -51,6 +51,15 @@ export default function AnalyticsView({ user, onNavigate, refreshKey }) {
 
     const weekdayLabel = now.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric' });
     const timeLabel = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const hour = now.getHours();
+    const currentPeriod =
+        hour >= 9 && hour < 10 ? 'Period 1 (09:00 AM)'
+        : hour >= 10 && hour < 11 ? 'Period 2 (10:00 AM)'
+        : hour >= 11 && hour < 12 ? 'Period 3 (11:00 AM)'
+        : hour >= 12 && hour < 13 ? 'Period 4 (12:00 PM)'
+        : hour >= 14 && hour < 15 ? 'Period 5 (02:00 PM)'
+        : hour >= 15 && hour < 16 ? 'Period 6 (03:00 PM)'
+        : 'Campus After-Hours • Open Study';
     const maxDayVal = Math.max(1, ...DAYS.map((d) => stats.dayStats?.[d] || 0));
     const subjectEntries = Object.entries(stats.subjectStats || {}).slice(0, 5);
     const maxSubjVal = Math.max(1, ...subjectEntries.map(([, v]) => v));
@@ -63,7 +72,7 @@ export default function AnalyticsView({ user, onNavigate, refreshKey }) {
             <div className="hero-banner">
                 <div style={{ maxWidth: '640px', position: 'relative', zIndex: 1 }}>
                     <div className="hero-chip">
-                        🏫 {user.department || 'Computer Science'} • Fall/Spring Academic Term • {weekdayLabel} ({timeLabel})
+                        🎓 {user.department || 'Computer Science'} • {weekdayLabel} ({timeLabel}) • 🔔 {currentPeriod}
                     </div>
                     <h2 style={{ fontSize: 'clamp(20px, 3vw, 28px)', marginBottom: '6px' }}>
                         Welcome back, {user.fullName}
@@ -78,15 +87,45 @@ export default function AnalyticsView({ user, onNavigate, refreshKey }) {
                 </div>
 
                 <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', position: 'relative', zIndex: 1 }}>
-                    <button className="btn btn-outline" style={{ background: 'rgba(255,255,255,0.12)', color: 'white', borderColor: 'rgba(255,255,255,0.28)' }} onClick={() => onNavigate('timetable')}>
+                    <button className="btn btn-outline" style={{ background: 'rgba(255,255,255,0.14)', color: 'white', borderColor: 'rgba(255,255,255,0.32)' }} onClick={() => onNavigate('timetable')}>
                         📅 Open Timetable Grid
                     </button>
-                    {user.role === 'HOD' && (
-                        <button className="btn btn-amber" onClick={() => onNavigate('ai')}>
-                            🤖 Launch AI Studio
-                        </button>
-                    )}
+                    <button className="btn btn-amber" onClick={() => onNavigate('ai')}>
+                        🤖 Launch AI Studio
+                    </button>
                 </div>
+            </div>
+
+            {/* Academic Quick-Launch Strip */}
+            <div className="quick-strip">
+                <button className="quick-tile" onClick={() => onNavigate('timetable')}>
+                    <span className="stat-icon-box" style={{ background: '#dbeafe' }}>📅</span>
+                    <div>
+                        <div style={{ fontSize: '13px', fontWeight: 800, color: '#0f172a' }}>Weekly Timetable</div>
+                        <div style={{ fontSize: '11px', color: '#64748b' }}>View &amp; manage periods</div>
+                    </div>
+                </button>
+                <button className="quick-tile" onClick={() => onNavigate('ai')}>
+                    <span className="stat-icon-box" style={{ background: '#ede9fe' }}>🤖</span>
+                    <div>
+                        <div style={{ fontSize: '13px', fontWeight: 800, color: '#0f172a' }}>AI Campus Copilot</div>
+                        <div style={{ fontSize: '11px', color: '#64748b' }}>Ask free rooms &amp; slots</div>
+                    </div>
+                </button>
+                <button className="quick-tile" onClick={() => onNavigate('rooms')}>
+                    <span className="stat-icon-box" style={{ background: '#d1fae5' }}>🏛️</span>
+                    <div>
+                        <div style={{ fontSize: '13px', fontWeight: 800, color: '#0f172a' }}>Smart Classrooms</div>
+                        <div style={{ fontSize: '11px', color: '#64748b' }}>{stats.availableRooms || 0} active halls &amp; labs</div>
+                    </div>
+                </button>
+                <button className="quick-tile" onClick={() => onNavigate(user.role === 'HOD' ? 'approval' : 'password')}>
+                    <span className="stat-icon-box" style={{ background: '#fef3c7' }}>{user.role === 'HOD' ? '⏳' : '🔒'}</span>
+                    <div>
+                        <div style={{ fontSize: '13px', fontWeight: 800, color: '#0f172a' }}>{user.role === 'HOD' ? 'Approval Queue' : 'Profile & Security'}</div>
+                        <div style={{ fontSize: '11px', color: '#64748b' }}>{user.role === 'HOD' ? `${stats.pendingCount || 0} awaiting review` : 'OTP & password tools'}</div>
+                    </div>
+                </button>
             </div>
 
             {/* Real-time KPI Row */}

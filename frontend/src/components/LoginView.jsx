@@ -169,6 +169,23 @@ export default function LoginView({ onLogin }) {
                         Built for Deans, Department HODs, Faculty, and Students. Eliminate scheduling clashes, balance teaching loads with AI, and sync classroom changes in real time.
                     </p>
 
+                    <div className="login-preview-card">
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', fontSize: '11.5px' }}>
+                            <span style={{ color: '#93c5fd', fontWeight: 700 }}>📅 LIVE ACADEMIC SCHEDULE PREVIEW</span>
+                            <span style={{ background: 'rgba(16, 185, 129, 0.2)', color: '#6ee7b7', padding: '2px 8px', borderRadius: '99px', fontWeight: 700 }}>0 Clashes • AI Balanced</span>
+                        </div>
+                        <div style={{ display: 'grid', gap: '7px', fontSize: '12px' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', background: 'rgba(37, 99, 235, 0.18)', borderLeft: '3px solid #38bdf8', padding: '7px 10px', borderRadius: '8px' }}>
+                                <span><strong>CS301</strong> • Data Structures &amp; Algorithms</span>
+                                <span style={{ color: '#bae6fd' }}>Mon 09:00 AM • Room 101</span>
+                            </div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', background: 'rgba(16, 185, 129, 0.16)', borderLeft: '3px solid #10b981', padding: '7px 10px', borderRadius: '8px' }}>
+                                <span><strong>AI402</strong> • Deep Learning Neural Lab</span>
+                                <span style={{ color: '#a7f3d0' }}>Wed 09:00 AM • Lab A</span>
+                            </div>
+                        </div>
+                    </div>
+
                     <div className="login-feature-grid">
                         <div className="login-feature-item">
                             <div style={{ fontSize: '20px', marginBottom: '6px' }}>🤖</div>
@@ -205,13 +222,25 @@ export default function LoginView({ onLogin }) {
                         <div style={{ display: 'inline-block', marginTop: '5px', fontSize: '11px', fontWeight: 800, letterSpacing: '0.08em', color: '#fde68a', background: 'rgba(217, 119, 6, 0.2)', border: '1px solid rgba(251, 191, 36, 0.35)', padding: '2px 10px', borderRadius: '99px' }}>
                             NALLA UDAYKUMAR
                         </div>
-                        <p style={{ color: '#94a3b8', fontSize: '12.5px', marginTop: '4px' }}>
+                        <p style={{ color: '#94a3b8', fontSize: '12.5px', marginTop: '6px' }}>
                             {mode === 'login' && 'Sign in to Academic Control Center'}
                             {mode === 'register' && 'Create Faculty, HOD, or Student Account'}
                             {mode === 'verify' && 'Verify Academic Email via 6-Digit OTP'}
                             {mode === 'forgot' && 'Forgot Password — Send 6-Digit OTP to Email'}
                             {mode === 'reset' && 'Enter Email OTP & Set New Password'}
                         </p>
+                    </div>
+
+                    <div className="auth-mode-tabs" role="tablist" aria-label="Authentication mode">
+                        <button type="button" className={`auth-mode-tab${mode === 'login' ? ' active' : ''}`} onClick={() => go('login')}>
+                            Sign In
+                        </button>
+                        <button type="button" className={`auth-mode-tab${mode === 'register' ? ' active' : ''}`} onClick={() => go('register')}>
+                            Create Account
+                        </button>
+                        <button type="button" className={`auth-mode-tab${mode === 'forgot' || mode === 'reset' ? ' active' : ''}`} onClick={() => go('forgot')}>
+                            Forgot OTP
+                        </button>
                     </div>
 
                     {msg.text && (

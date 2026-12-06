@@ -137,7 +137,7 @@ export default function AIGeneratorView({ user, refreshKey }) {
             {/* TAB 1: AI TIMETABLE OPTIMIZER */}
             {tab === 'optimizer' && user.role === 'HOD' && (
                 <div className="chart-grid" style={{ alignItems: 'start' }}>
-                    <div className="card-surface">
+                    <div className="card-surface ai-glow-card">
                         <h3 style={{ fontSize: '16px', marginBottom: '6px' }}>⚙️ Configure Academic Constraints</h3>
                         <p style={{ fontSize: '12.5px', color: '#64748b', marginBottom: '16px' }}>
                             Subjects containing "Lab" or "Workshop" are automatically matched with available Campus Labs.
@@ -282,7 +282,7 @@ export default function AIGeneratorView({ user, refreshKey }) {
 
             {/* TAB 3: AI CAMPUS COPILOT */}
             {tab === 'copilot' && (
-                <div className="card-surface" style={{ maxWidth: '880px' }}>
+                <div className="card-surface ai-glow-card" style={{ maxWidth: '880px' }}>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', maxHeight: '420px', overflowY: 'auto', paddingRight: '4px', marginBottom: '14px' }}>
                         {messages.map((m, idx) => (
                             <div

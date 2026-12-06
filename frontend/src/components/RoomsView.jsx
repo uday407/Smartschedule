@@ -86,8 +86,10 @@ export default function RoomsView({ user, refreshKey }) {
             </div>
 
             <div className="rooms-grid">
-                {filtered.map((r) => (
-                    <div key={r.id} className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: '10px', opacity: r.isAvailable ? 1 : 0.78 }}>
+                {filtered.map((r) => {
+                    const accent = r.roomType === 'LAB' ? '#059669' : r.roomType === 'SEMINAR' ? '#7c3aed' : '#2563eb';
+                    return (
+                    <div key={r.id} className="card-surface" style={{ display: 'flex', flexDirection: 'column', gap: '10px', opacity: r.isAvailable ? 1 : 0.78, borderTop: `4px solid ${accent}` }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                 <span style={{ fontSize: '20px' }}>{typeIcon[r.roomType] || '🏫'}</span>
@@ -131,7 +133,8 @@ export default function RoomsView({ user, refreshKey }) {
                             )}
                         </div>
                     </div>
-                ))}
+                    );
+                })}
             </div>
 
             {/* Add Room Modal */}
