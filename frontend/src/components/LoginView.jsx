@@ -56,10 +56,12 @@ export default function LoginView({ onLogin }) {
         setMsg({ type: '', text: '' });
         setLoading(true);
         try {
-            const res = await api.post('/api/auth/register', regForm);
+            const cleanUser = regForm.username.trim();
+            const res = await api.post('/api/auth/register', { ...regForm, username: cleanUser });
+            const fallbackOtp = res.data?.data?.fallbackOtp || '';
             setMsg({ type: 'success', text: res.data.message || 'Registration successful!' });
-            setVerifyForm({ username: regForm.username, code: '' });
-            setTimeout(() => setMode('verify'), 1200);
+            setVerifyForm({ username: cleanUser, code: fallbackOtp });
+            setTimeout(() => setMode('verify'), 1100);
         } catch (err) {
             setMsg({ type: 'error', text: err.response?.data?.message || 'Registration failed.' });
         } finally {
@@ -98,6 +100,10 @@ export default function LoginView({ onLogin }) {
         }
         try {
             const res = await api.post('/api/auth/resend-code', { username: cleanUser });
+            const fallbackOtp = res.data?.data?.fallbackOtp;
+            if (fallbackOtp) {
+                setVerifyForm((v) => ({ ...v, code: fallbackOtp }));
+            }
             setMsg({ type: 'success', text: res.data.message });
         } catch (err) {
             setMsg({ type: 'error', text: err.response?.data?.message || 'Could not resend code.' });
@@ -115,8 +121,9 @@ export default function LoginView({ onLogin }) {
         setLoading(true);
         try {
             const res = await api.post('/api/auth/forgot-password', { username: cleanUser });
+            const fallbackOtp = res.data?.data?.fallbackOtp || '';
             setMsg({ type: 'success', text: res.data.message });
-            setResetForm((r) => ({ ...r, username: cleanUser, code: '', newPassword: '', confirmPassword: '' }));
+            setResetForm((r) => ({ ...r, username: cleanUser, code: fallbackOtp, newPassword: '', confirmPassword: '' }));
             setTimeout(() => setMode('reset'), 900);
         } catch (err) {
             setMsg({ type: 'error', text: err.response?.data?.message || 'Could not send password reset OTP.' });

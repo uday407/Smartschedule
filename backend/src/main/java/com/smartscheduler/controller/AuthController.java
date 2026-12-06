@@ -132,15 +132,20 @@ public class AuthController {
         User saved = userRepository.save(user);
         auditService.logAction("ADMIN", "REGISTER_USER", "User", saved.getId(), "Registered new user: " + saved.getUsername() + " (" + saved.getRole() + ")");
 
-        // Dispatch verification email
-        emailService.sendVerificationCode(saved.getUsername(), code);
-
-        return ResponseEntity.ok(new ApiResponse(true, "User registered successfully! Verification OTP code dispatched to email."));
+        // Dispatch verification email (fast HTTPS/SMTP with Render Free Tier fallback)
+        boolean sent = emailService.sendVerificationCodeSync(saved.getUsername(), code);
+        if (sent) {
+            return ResponseEntity.ok(new ApiResponse(true, "Account created! 6-digit verification OTP sent to " + saved.getUsername() + ".", Map.of("emailSent", true)));
+        }
+        return ResponseEntity.ok(new ApiResponse(true,
+                "Account created! Outbound SMTP is restricted on free cloud hosting — use In-App OTP: " + code,
+                Map.of("emailSent", false, "fallbackOtp", code)));
     }
 
     @PostMapping("/verify-email")
     public ResponseEntity<ApiResponse> verifyEmail(@Valid @RequestBody VerifyEmailRequest request) {
-        Optional<User> userOpt = userRepository.findByUsername(request.getUsername());
+        String cleanUser = request.getUsername() != null ? request.getUsername().trim() : "";
+        Optional<User> userOpt = userRepository.findByUsernameIgnoreCase(cleanUser);
         if (userOpt.isEmpty()) {
             return ResponseEntity.badRequest().body(new ApiResponse(false, "User not found!"));
         }
@@ -175,7 +180,8 @@ public class AuthController {
             return ResponseEntity.badRequest().body(new ApiResponse(false, "Username is required!"));
         }
 
-        Optional<User> userOpt = userRepository.findByUsername(username);
+        String cleanUser = username.trim();
+        Optional<User> userOpt = userRepository.findByUsernameIgnoreCase(cleanUser);
         if (userOpt.isEmpty()) {
             return ResponseEntity.badRequest().body(new ApiResponse(false, "User not found!"));
         }
@@ -190,10 +196,15 @@ public class AuthController {
         user.setVerificationCodeExpiry(LocalDateTime.now().plusMinutes(15));
         userRepository.save(user);
 
-        emailService.sendVerificationCode(user.getUsername(), code);
+        boolean sent = emailService.sendVerificationCodeSync(user.getUsername(), code);
         auditService.logAction(user.getUsername(), "RESEND_VERIFICATION_CODE", "User", user.getId(), "Resent email verification OTP");
 
-        return ResponseEntity.ok(new ApiResponse(true, "A new 6-digit verification OTP code has been sent to your email."));
+        if (sent) {
+            return ResponseEntity.ok(new ApiResponse(true, "A new 6-digit verification OTP code has been sent to your email.", Map.of("emailSent", true)));
+        }
+        return ResponseEntity.ok(new ApiResponse(true,
+                "Cloud SMTP port 587 is blocked on Render Free Tier — use In-App OTP: " + code,
+                Map.of("emailSent", false, "fallbackOtp", code)));
     }
 
     @PostMapping("/change-password")
@@ -236,10 +247,15 @@ public class AuthController {
         user.setVerificationCodeExpiry(LocalDateTime.now().plusMinutes(15));
         userRepository.save(user);
 
-        emailService.sendPasswordResetOtp(user.getUsername(), code);
+        boolean sent = emailService.sendPasswordResetOtpSync(user.getUsername(), code);
         auditService.logAction(user.getUsername(), "FORGOT_PASSWORD_OTP", "User", user.getId(), "Dispatched password reset OTP to email");
 
-        return ResponseEntity.ok(new ApiResponse(true, "6-digit Password Reset OTP has been sent to your email!"));
+        if (sent) {
+            return ResponseEntity.ok(new ApiResponse(true, "6-digit Password Reset OTP has been sent to your email!", Map.of("emailSent", true)));
+        }
+        return ResponseEntity.ok(new ApiResponse(true,
+                "Cloud SMTP port 587 is blocked on Render Free Tier — use In-App Reset OTP: " + code,
+                Map.of("emailSent", false, "fallbackOtp", code)));
     }
 
     @PostMapping("/reset-password")

@@ -1,5 +1,6 @@
 package com.smartscheduler.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -10,8 +11,14 @@ import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -19,6 +26,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class EmailService {
 
     private static final Logger log = LoggerFactory.getLogger(EmailService.class);
+    private static final ObjectMapper MAPPER = new ObjectMapper();
 
     @Autowired(required = false)
     private JavaMailSender mailSender;
@@ -31,6 +39,15 @@ public class EmailService {
 
     @Value("${spring.mail.username:}")
     private String fromEmail;
+
+    @Value("${RESEND_API_KEY:}")
+    private String resendApiKey;
+
+    @Value("${RESEND_FROM:onboarding@resend.dev}")
+    private String resendFrom;
+
+    @Value("${BREVO_API_KEY:}")
+    private String brevoApiKey;
 
     private volatile String lastStatus = "IDLE";
     private volatile String lastRecipient = "";
@@ -45,50 +62,40 @@ public class EmailService {
 
     @Async
     public void sendVerificationCode(String toEmail, String code) {
+        sendVerificationCodeSync(toEmail, code);
+    }
+
+    public boolean sendVerificationCodeSync(String toEmail, String code) {
         String subject = "🔒 SmartScheduler-Plus: Your Email Verification Code";
-        String content = "Welcome to SmartScheduler-Plus!\n\n" +
+        String content = "Welcome to SmartScheduler-Plus by NALLA UDAYKUMAR!\n\n" +
                 "Your 6-digit email verification code is: " + code + "\n\n" +
                 "This code will expire in 15 minutes. If you did not request this code, please ignore this email.";
 
         log.info("🔑 [Email Verification Dispatch] Code '{}' generated for '{}'", code, toEmail);
-        dispatchInternal(toEmail, subject, content);
+        return dispatchInternal(toEmail, subject, content);
     }
 
     @Async
     public void sendPasswordResetOtp(String toEmail, String code) {
-        String subject = "🔐 SmartScheduler Edu: Password Reset OTP Code";
-        String content = "You requested a password reset for your SmartScheduler Edu account.\n\n" +
+        sendPasswordResetOtpSync(toEmail, code);
+    }
+
+    public boolean sendPasswordResetOtpSync(String toEmail, String code) {
+        String subject = "🔐 SmartScheduler-Plus: Password Reset OTP Code";
+        String content = "You requested a password reset for your SmartScheduler-Plus account.\n\n" +
                 "Your 6-digit Password Reset OTP is: " + code + "\n\n" +
                 "This code expires in 15 minutes. If you did not request a password reset, please ignore this email.";
 
         log.info("🔐 [Password Reset OTP] Code generated for '{}'", toEmail);
-        dispatchInternal(toEmail, subject, content);
+        return dispatchInternal(toEmail, subject, content);
     }
 
     public Map<String, Object> sendTestEmailSync(String toEmail) {
         String target = (toEmail != null && toEmail.contains("@")) ? toEmail.trim() : fromEmail;
-        String subject = "🎓 SmartScheduler Edu — SMTP Diagnostic Test";
-        String body = "This is a live SMTP diagnostic verification from SmartScheduler-Plus.\n" +
+        String subject = "🎓 SmartScheduler-Plus — Email Delivery Test";
+        String body = "This is a live email diagnostic verification from SmartScheduler-Plus by NALLA UDAYKUMAR.\n" +
                 "Timestamp: " + Instant.now() + "\n" +
                 "Host: " + mailHost + ":" + mailPort;
-
-        if (mailSender instanceof JavaMailSenderImpl impl) {
-            try {
-                impl.testConnection();
-            } catch (Exception ex) {
-                lastStatus = "FAILED";
-                lastRecipient = target != null ? target : "";
-                lastAttemptAt = Instant.now().toString();
-                lastError = ex.getMessage();
-                log.warn("⚠️ [SMTP Connection Check Failed] {}: {}", mailHost, ex.getMessage());
-                return Map.of(
-                        "sent", false,
-                        "status", "SMTP_UNREACHABLE",
-                        "recipient", lastRecipient,
-                        "message", "SMTP connection failed (" + mailHost + ":" + mailPort + "): " + ex.getMessage()
-                );
-            }
-        }
 
         boolean ok = dispatchInternal(target, subject, body);
         return Map.of(
@@ -101,15 +108,97 @@ public class EmailService {
         );
     }
 
+    private boolean dispatchViaResend(String recipient, String subject, String content) {
+        if (resendApiKey == null || resendApiKey.isBlank()) return false;
+        try {
+            String payload = MAPPER.writeValueAsString(Map.of(
+                    "from", resendFrom,
+                    "to", List.of(recipient),
+                    "subject", subject,
+                    "text", content
+            ));
+            HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+            HttpRequest req = HttpRequest.newBuilder()
+                    .uri(URI.create("https://api.resend.com/emails"))
+                    .timeout(Duration.ofSeconds(6))
+                    .header("Authorization", "Bearer " + resendApiKey.trim())
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(payload))
+                    .build();
+            HttpResponse<String> res = client.send(req, HttpResponse.BodyHandlers.ofString());
+            if (res.statusCode() >= 200 && res.statusCode() < 300) {
+                lastStatus = "SENT_RESEND_HTTPS";
+                lastError = "";
+                totalSentCount.incrementAndGet();
+                log.info("✅ [Resend HTTPS] Sent email to '{}'", recipient);
+                return true;
+            }
+            lastError = "Resend HTTP " + res.statusCode() + ": " + res.body();
+            log.warn("⚠️ [Resend HTTPS Failed] {}", lastError);
+        } catch (Exception ex) {
+            lastError = ex.getMessage();
+            log.warn("⚠️ [Resend HTTPS Error] {}", ex.getMessage());
+        }
+        return false;
+    }
+
+    private boolean dispatchViaBrevo(String recipient, String subject, String content) {
+        if (brevoApiKey == null || brevoApiKey.isBlank()) return false;
+        try {
+            String sender = (fromEmail != null && fromEmail.contains("@")) ? fromEmail.trim() : "noreply@smartscheduler.com";
+            String payload = MAPPER.writeValueAsString(Map.of(
+                    "sender", Map.of("name", "SmartScheduler-Plus", "email", sender),
+                    "to", List.of(Map.of("email", recipient)),
+                    "subject", subject,
+                    "textContent", content
+            ));
+            HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
+            HttpRequest req = HttpRequest.newBuilder()
+                    .uri(URI.create("https://api.brevo.com/v3/smtp/email"))
+                    .timeout(Duration.ofSeconds(6))
+                    .header("api-key", brevoApiKey.trim())
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(payload))
+                    .build();
+            HttpResponse<String> res = client.send(req, HttpResponse.BodyHandlers.ofString());
+            if (res.statusCode() >= 200 && res.statusCode() < 300) {
+                lastStatus = "SENT_BREVO_HTTPS";
+                lastError = "";
+                totalSentCount.incrementAndGet();
+                log.info("✅ [Brevo HTTPS] Sent email to '{}'", recipient);
+                return true;
+            }
+            lastError = "Brevo HTTP " + res.statusCode() + ": " + res.body();
+            log.warn("⚠️ [Brevo HTTPS Failed] {}", lastError);
+        } catch (Exception ex) {
+            lastError = ex.getMessage();
+            log.warn("⚠️ [Brevo HTTPS Error] {}", ex.getMessage());
+        }
+        return false;
+    }
+
     private boolean dispatchInternal(String toEmail, String subject, String content) {
         String recipient = (toEmail != null && toEmail.contains("@")) ? toEmail.trim() : fromEmail;
         lastRecipient = recipient != null ? recipient : "";
         lastAttemptAt = Instant.now().toString();
 
-        log.info("📧 [Email Dispatch] Target: '{}' (Original: '{}') | Subject: '{}'", recipient, toEmail, subject);
+        if (recipient == null || !recipient.contains("@")) {
+            lastStatus = "NOT_CONFIGURED";
+            lastError = "Recipient email address is invalid.";
+            return false;
+        }
 
-        if (mailSender != null && fromEmail != null && !fromEmail.trim().isEmpty() && recipient != null && recipient.contains("@")) {
+        // 1. Prefer HTTPS Email APIs (never blocked on Render Free Tier)
+        if (dispatchViaResend(recipient, subject, content)) return true;
+        if (dispatchViaBrevo(recipient, subject, content)) return true;
+
+        // 2. Fallback to SMTP (with 3.5s fast timeout)
+        log.info("📧 [Email SMTP Dispatch] Target: '{}' | Subject: '{}'", recipient, subject);
+        if (mailSender != null && fromEmail != null && !fromEmail.trim().isEmpty()) {
             try {
+                if (mailSender instanceof JavaMailSenderImpl impl) {
+                    impl.testConnection();
+                }
                 SimpleMailMessage message = new SimpleMailMessage();
                 message.setFrom(fromEmail);
                 message.setTo(recipient);
@@ -123,21 +212,22 @@ public class EmailService {
                 return true;
             } catch (Exception e) {
                 lastStatus = "FAILED";
-                lastError = e.getMessage() != null ? e.getMessage() : "Unknown SMTP error";
-                log.warn("⚠️ [Email Dispatch Warning] Failed to send email to {}: {}", recipient, e.getMessage());
+                lastError = e.getMessage() != null ? e.getMessage() : "SMTP timeout or blocked port 587";
+                log.warn("⚠️ [Email Dispatch Warning] Failed to send email to {}: {}", recipient, lastError);
                 return false;
             }
         } else {
             lastStatus = "NOT_CONFIGURED";
-            lastError = "JavaMailSender or recipient email not configured.";
-            log.info("ℹ️ [In-App Notification Fallback] Recipient: {} | Subject: {}", recipient, subject);
+            lastError = "JavaMailSender or sender email not configured.";
             return false;
         }
     }
 
     public Map<String, Object> getEmailStatus() {
         Map<String, Object> status = new LinkedHashMap<>();
-        status.put("configured", mailSender != null && fromEmail != null && !fromEmail.isBlank());
+        boolean httpsConfigured = (resendApiKey != null && !resendApiKey.isBlank()) || (brevoApiKey != null && !brevoApiKey.isBlank());
+        status.put("configured", httpsConfigured || (mailSender != null && fromEmail != null && !fromEmail.isBlank()));
+        status.put("httpsProviderActive", httpsConfigured);
         status.put("host", mailHost);
         status.put("port", mailPort);
         status.put("senderEmail", fromEmail != null ? fromEmail : "");
