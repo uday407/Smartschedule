@@ -47,6 +47,9 @@ public class AuthController {
     @Autowired
     private EmailService emailService;
 
+    @Autowired(required = false)
+    private org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
+
     @PostMapping("/login")
     public ResponseEntity<AuthResponse> login(@Valid @RequestBody AuthRequest loginRequest) {
         String cleanUsername = loginRequest.getUsername() != null ? loginRequest.getUsername().trim() : "";
@@ -112,6 +115,9 @@ public class AuthController {
 
         if (user.getRole() == null || user.getRole().isEmpty()) {
             user.setRole("PROFESSOR");
+        }
+        if (user.getPassword() != null && passwordEncoder != null && !user.getPassword().startsWith("$2a$")) {
+            user.setPassword(passwordEncoder.encode(user.getPassword().trim()));
         }
         if (user.getImageUrl() == null || user.getImageUrl().isEmpty()) {
             user.setImageUrl("https://ui-avatars.com/api/?name=" + user.getFullName());
@@ -197,13 +203,92 @@ public class AuthController {
         String newPassword = data.get("newPassword");
 
         Optional<User> found = userRepository.findByUsername(username);
-        if (found.isPresent() && found.get().getPassword().equals(oldPassword)) {
+        if (found.isPresent()) {
             User u = found.get();
-            u.setPassword(newPassword);
-            userRepository.save(u);
-            auditService.logAction(username, "CHANGE_PASSWORD", "User", u.getId(), "Updated password successfully");
-            return ResponseEntity.ok(new ApiResponse(true, "Password updated successfully!"));
+            boolean matches = passwordEncoder != null
+                    ? (passwordEncoder.matches(oldPassword, u.getPassword()) || u.getPassword().equals(oldPassword))
+                    : u.getPassword().equals(oldPassword);
+            if (matches) {
+                u.setPassword(passwordEncoder != null ? passwordEncoder.encode(newPassword) : newPassword);
+                userRepository.save(u);
+                auditService.logAction(username, "CHANGE_PASSWORD", "User", u.getId(), "Updated password successfully");
+                return ResponseEntity.ok(new ApiResponse(true, "Password updated successfully!"));
+            }
         }
         return ResponseEntity.badRequest().body(new ApiResponse(false, "Incorrect current password!"));
+    }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<ApiResponse> forgotPassword(@RequestBody Map<String, String> request) {
+        String username = request.get("username") != null ? request.get("username").trim() : "";
+        if (username.isEmpty()) {
+            return ResponseEntity.badRequest().body(new ApiResponse(false, "Email / username is required!"));
+        }
+
+        Optional<User> userOpt = userRepository.findByUsernameIgnoreCase(username);
+        if (userOpt.isEmpty()) {
+            return ResponseEntity.badRequest().body(new ApiResponse(false, "No account found for '" + username + "'."));
+        }
+
+        User user = userOpt.get();
+        String code = String.format("%06d", new Random().nextInt(900000) + 100000);
+        user.setVerificationCode(code);
+        user.setVerificationCodeExpiry(LocalDateTime.now().plusMinutes(15));
+        userRepository.save(user);
+
+        emailService.sendPasswordResetOtp(user.getUsername(), code);
+        auditService.logAction(user.getUsername(), "FORGOT_PASSWORD_OTP", "User", user.getId(), "Dispatched password reset OTP to email");
+
+        return ResponseEntity.ok(new ApiResponse(true, "6-digit Password Reset OTP has been sent to your email!"));
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<ApiResponse> resetPassword(@RequestBody Map<String, String> request) {
+        String username = request.get("username") != null ? request.get("username").trim() : "";
+        String code = request.get("code") != null ? request.get("code").trim() : "";
+        String newPassword = request.get("newPassword") != null ? request.get("newPassword").trim() : "";
+
+        if (username.isEmpty() || code.isEmpty() || newPassword.isEmpty()) {
+            return ResponseEntity.badRequest().body(new ApiResponse(false, "Username, OTP code, and new password are required!"));
+        }
+
+        Optional<User> userOpt = userRepository.findByUsernameIgnoreCase(username);
+        if (userOpt.isEmpty()) {
+            return ResponseEntity.badRequest().body(new ApiResponse(false, "User not found!"));
+        }
+
+        User user = userOpt.get();
+        if (user.getVerificationCode() == null || !user.getVerificationCode().equals(code)) {
+            return ResponseEntity.badRequest().body(new ApiResponse(false, "Invalid password reset OTP code!"));
+        }
+
+        if (user.getVerificationCodeExpiry() != null && user.getVerificationCodeExpiry().isBefore(LocalDateTime.now())) {
+            return ResponseEntity.badRequest().body(new ApiResponse(false, "OTP code has expired! Please request a new one."));
+        }
+
+        user.setPassword(passwordEncoder != null ? passwordEncoder.encode(newPassword) : newPassword);
+        user.setEmailVerified(true);
+        user.setVerificationCode(null);
+        user.setVerificationCodeExpiry(null);
+        userRepository.save(user);
+
+        auditService.logAction(user.getUsername(), "RESET_PASSWORD", "User", user.getId(), "Password reset successfully via Email OTP");
+        return ResponseEntity.ok(new ApiResponse(true, "Password reset successful! You can now sign in with your new password."));
+    }
+
+    @GetMapping("/faculty")
+    public ResponseEntity<java.util.List<Map<String, Object>>> getFacultyDirectory() {
+        java.util.List<User> profs = userRepository.findByRole("PROFESSOR");
+        java.util.List<Map<String, Object>> directory = new java.util.ArrayList<>();
+        for (User u : profs) {
+            Map<String, Object> entry = new java.util.LinkedHashMap<>();
+            entry.put("id", u.getId());
+            entry.put("username", u.getUsername());
+            entry.put("fullName", u.getFullName());
+            entry.put("department", u.getDepartment());
+            entry.put("role", u.getRole());
+            directory.add(entry);
+        }
+        return ResponseEntity.ok(directory);
     }
 }

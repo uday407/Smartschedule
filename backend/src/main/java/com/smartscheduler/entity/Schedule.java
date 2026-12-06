@@ -32,6 +32,9 @@ public class Schedule {
 
     private String groupName; // e.g. "Group A"
     private String roomNumber = "Room 101"; // e.g. "Room 204"
+    private String courseCode; // e.g. "CS301"
+    private String sessionType = "LECTURE"; // "LECTURE", "LAB", "SEMINAR"
+    private String department = "Computer Science";
 
     // Timetable Approval Workflow: DRAFT, PENDING_APPROVAL, PUBLISHED, REJECTED
     @Column(nullable = false)
@@ -66,6 +69,15 @@ public class Schedule {
 
     public String getRoomNumber() { return roomNumber; }
     public void setRoomNumber(String roomNumber) { this.roomNumber = roomNumber; }
+
+    public String getCourseCode() { return courseCode; }
+    public void setCourseCode(String courseCode) { this.courseCode = courseCode; }
+
+    public String getSessionType() { return sessionType; }
+    public void setSessionType(String sessionType) { this.sessionType = sessionType; }
+
+    public String getDepartment() { return department; }
+    public void setDepartment(String department) { this.department = department; }
 
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }

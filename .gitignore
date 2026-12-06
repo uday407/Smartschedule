@@ -6,6 +6,7 @@ frontend/.env
 # Java/Maven (Backend)
 backend/target/
 backend/logs/
+logs/
 backend/bin/
 backend/.classpath
 backend/.project

@@ -12,7 +12,7 @@ public class TestController {
         return "💖 Project is ALIVE at /api/heartbeat";
     }
 
-    @GetMapping(value = "/", produces = "text/html;charset=UTF-8")
+    @GetMapping(value = "/welcome", produces = "text/html;charset=UTF-8")
     public String index() {
         return "<html>" +
                 "<body style=\"font-family: Arial, sans-serif; text-align: center; padding: 50px; background-color: #f8f9fa;\">" +

@@ -43,6 +43,12 @@ public class AuditController {
         return ResponseEntity.ok(new ApiResponse(true, "Notification marked as read"));
     }
 
+    @PutMapping("/api/notifications/read-all")
+    public ResponseEntity<ApiResponse> markAllNotificationsRead(@RequestParam(defaultValue = "admin") String username) {
+        int count = notificationService.markAllAsRead(username);
+        return ResponseEntity.ok(new ApiResponse(true, "Marked " + count + " notifications as read"));
+    }
+
     @PostMapping("/api/ai/generate-timetable")
     public ResponseEntity<Map<String, Object>> generateAITimetable(@RequestBody(required = false) AIGenerateRequest req,
                                                                    Principal principal) {
@@ -52,5 +58,33 @@ public class AuditController {
         String actor = principal != null ? principal.getName() : "admin";
         Map<String, Object> result = aiGeneratorService.generateConflictFreeTimetable(req, actor);
         return ResponseEntity.ok(result);
+    }
+
+    @PostMapping("/api/ai/suggest-slots")
+    public ResponseEntity<Map<String, Object>> suggestBestSlots(@RequestBody(required = false) Map<String, Object> body) {
+        Map<String, Object> req = body != null ? body : Map.of();
+        String subject = req.get("subject") != null ? req.get("subject").toString() : "";
+        String professorName = req.get("professorName") != null ? req.get("professorName").toString() : "";
+        String groupName = req.get("groupName") != null ? req.get("groupName").toString() : "";
+        String sessionType = req.get("sessionType") != null ? req.get("sessionType").toString() : "";
+        Long excludeId = null;
+        if (req.get("excludeId") != null && !req.get("excludeId").toString().isBlank()) {
+            try { excludeId = Long.parseLong(req.get("excludeId").toString()); } catch (NumberFormatException ignored) {}
+        }
+        return ResponseEntity.ok(aiGeneratorService.suggestBestSlots(subject, professorName, groupName, sessionType, excludeId));
+    }
+
+    @GetMapping("/api/ai/health-insights")
+    public ResponseEntity<Map<String, Object>> getHealthInsights() {
+        return ResponseEntity.ok(aiGeneratorService.getHealthInsights());
+    }
+
+    @PostMapping("/api/ai/assistant")
+    public ResponseEntity<Map<String, Object>> askAssistant(@RequestBody Map<String, String> body, Principal principal) {
+        String query = body != null ? body.getOrDefault("query", "") : "";
+        String username = body != null && body.containsKey("username") ? body.get("username")
+                : (principal != null ? principal.getName() : "admin");
+        String role = body != null ? body.getOrDefault("role", "HOD") : "HOD";
+        return ResponseEntity.ok(aiGeneratorService.askAcademicAssistant(query, username, role));
     }
 }

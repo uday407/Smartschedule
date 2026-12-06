@@ -5,6 +5,7 @@ import com.smartscheduler.security.JwtAuthenticationFilter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -12,7 +13,7 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.crypto.password.NoOpPasswordEncoder;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
@@ -20,7 +21,6 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
-import java.util.Arrays;
 import java.util.List;
 
 @Configuration
@@ -37,9 +37,8 @@ public class SecurityConfig {
     }
 
     @Bean
-    @SuppressWarnings("deprecation")
     public PasswordEncoder passwordEncoder() {
-        return NoOpPasswordEncoder.getInstance();
+        return new BCryptPasswordEncoder();
     }
 
     @Bean
@@ -76,18 +75,33 @@ public class SecurityConfig {
             .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(
+                    "/",
+                    "/welcome",
                     "/api/auth/**",
-                    "/api/login",
-                    "/api/setup",
-                    "/api/demo",
-                    "/api/test",
+                    "/api/health",
                     "/api/heartbeat",
+                    "/api/hashtable",
+                    "/api/events/**",
                     "/v3/api-docs/**",
                     "/swagger-ui/**",
                     "/swagger-ui.html",
-                    "/actuator/**"
+                    "/actuator/health",
+                    "/actuator/info"
                 ).permitAll()
-                .anyRequest().permitAll() // Permit for flexible API usage with optional JWT checks
+                // Strict RBAC for HOD / Admin operations
+                .requestMatchers("/api/audit-logs", "/api/backup/**").hasRole("HOD")
+                .requestMatchers("/api/ai/generate-timetable").hasRole("HOD")
+                .requestMatchers(HttpMethod.PUT, "/api/schedules/*/approval").hasRole("HOD")
+                .requestMatchers(HttpMethod.PUT, "/api/schedules/*").hasRole("HOD")
+                .requestMatchers(HttpMethod.DELETE, "/api/schedules/*").hasRole("HOD")
+                .requestMatchers(HttpMethod.POST, "/api/rooms/**").hasRole("HOD")
+                .requestMatchers(HttpMethod.PUT, "/api/rooms/**").hasRole("HOD")
+                .requestMatchers(HttpMethod.PATCH, "/api/rooms/**").hasRole("HOD")
+                .requestMatchers(HttpMethod.DELETE, "/api/rooms/**").hasRole("HOD")
+                .requestMatchers("/api/email/**", "/api/test-email").hasRole("HOD")
+                // Only HOD & PROFESSOR can create/check schedules
+                .requestMatchers(HttpMethod.POST, "/api/schedules", "/api/schedules/check-conflicts").hasAnyRole("HOD", "PROFESSOR")
+                .anyRequest().authenticated()
             );
 
         http.authenticationProvider(authenticationProvider());

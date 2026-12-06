@@ -1,5 +1,6 @@
 package com.smartscheduler.entity;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.persistence.*;
 
 @Entity
@@ -16,6 +17,7 @@ public class User {
     @Column(unique = true, nullable = false)
     private String username;
 
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     @Column(nullable = false)
     private String password;
 
@@ -32,8 +34,10 @@ public class User {
     @Column(nullable = false)
     private boolean emailVerified = true;
 
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private String verificationCode;
 
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     private java.time.LocalDateTime verificationCodeExpiry;
 
     public User() {}

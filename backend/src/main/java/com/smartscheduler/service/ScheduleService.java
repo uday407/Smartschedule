@@ -6,11 +6,15 @@ import com.smartscheduler.exception.ResourceNotFoundException;
 import com.smartscheduler.repository.ScheduleRepository;
 import com.smartscheduler.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
@@ -35,6 +39,19 @@ public class ScheduleService {
 
     @Autowired
     private EmailService emailService;
+
+    @Autowired(required = false)
+    private RealtimeEventService realtimeEventService;
+
+    private void emitEvent(String type, Long id, String subject, String status) {
+        if (realtimeEventService != null) {
+            realtimeEventService.broadcast(type, java.util.Map.of(
+                    "scheduleId", id != null ? id : 0L,
+                    "subject", subject != null ? subject : "",
+                    "status", status != null ? status : ""
+            ));
+        }
+    }
 
     @org.springframework.beans.factory.annotation.Value("${spring.mail.username:n.udaykumar2005@gmail.com}")
     private String targetMailUsername = "n.udaykumar2005@gmail.com";
@@ -63,15 +80,18 @@ public class ScheduleService {
         return targetMailUsername;
     }
 
+    @Cacheable("schedules")
     public List<Schedule> getAllSchedules() {
         return scheduleRepository.findAll();
     }
 
+    @Cacheable(value = "scheduleSearch", key = "{#page, #size, #professor, #day, #status, #subject}")
     public Page<Schedule> getSchedulesPaged(int page, int size, String professor, String day, String status, String subject) {
         Pageable pageable = PageRequest.of(page, size, Sort.by("id").descending());
         return scheduleRepository.searchSchedulesPaged(professor, day, status, subject, pageable);
     }
 
+    @Cacheable("publishedSchedules")
     public List<Schedule> getPublishedSchedules() {
         return scheduleRepository.findByStatus("PUBLISHED");
     }
@@ -80,6 +100,13 @@ public class ScheduleService {
         return scheduleRepository.findByStatus("PENDING_APPROVAL");
     }
 
+    @Transactional
+    @Caching(evict = {
+        @CacheEvict(value = "schedules", allEntries = true),
+        @CacheEvict(value = "scheduleSearch", allEntries = true),
+        @CacheEvict(value = "publishedSchedules", allEntries = true),
+        @CacheEvict(value = "analytics", allEntries = true)
+    })
     public Schedule createSchedule(Schedule s, String actorUsername, String userRole) {
         List<String> conflicts = conflictService.detectConflicts(s, null);
         if (!conflicts.isEmpty()) {
@@ -116,9 +143,58 @@ public class ScheduleService {
                 "' has been assigned to you on " + s.getDay() + " at " + s.getTime() + " in " + s.getRoomNumber() + ".\nStatus: " + s.getStatus()
         );
 
+        emitEvent("SCHEDULE_CREATED", saved.getId(), saved.getSubject(), saved.getStatus());
+
         return saved;
     }
 
+    @Transactional
+    @Caching(evict = {
+        @CacheEvict(value = "schedules", allEntries = true),
+        @CacheEvict(value = "scheduleSearch", allEntries = true),
+        @CacheEvict(value = "publishedSchedules", allEntries = true),
+        @CacheEvict(value = "analytics", allEntries = true)
+    })
+    public Schedule updateSchedule(Long id, Schedule incoming, String actorUsername) {
+        Schedule existing = scheduleRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Schedule not found with id " + id));
+
+        List<String> conflicts = conflictService.detectConflicts(incoming, id);
+        if (!conflicts.isEmpty()) {
+            throw new ConflictException(String.join(" | ", conflicts));
+        }
+
+        existing.setSubject(incoming.getSubject());
+        existing.setProfessorName(incoming.getProfessorName());
+        existing.setProfessorEmail(incoming.getProfessorEmail());
+        existing.setDay(incoming.getDay());
+        existing.setTime(incoming.getTime());
+        existing.setGroupName(incoming.getGroupName());
+        existing.setRoomNumber(incoming.getRoomNumber());
+        if (incoming.getCourseCode() != null) existing.setCourseCode(incoming.getCourseCode());
+        if (incoming.getSessionType() != null) existing.setSessionType(incoming.getSessionType());
+        if (incoming.getDepartment() != null) existing.setDepartment(incoming.getDepartment());
+
+        Schedule saved = scheduleRepository.save(existing);
+
+        auditService.logAction(actorUsername, "UPDATE_SCHEDULE", "Schedule", saved.getId(),
+                "Rescheduled '" + saved.getSubject() + "' to " + saved.getDay() + " @ " + saved.getTime() + " in " + saved.getRoomNumber());
+
+        notificationService.sendNotification("ALL", "Timetable Updated",
+                "Class '" + saved.getSubject() + "' (" + saved.getGroupName() + ") moved to " + saved.getDay() + " @ " + saved.getTime() + " in " + saved.getRoomNumber(),
+                "TIMETABLE_CHANGE");
+
+        emitEvent("SCHEDULE_UPDATED", saved.getId(), saved.getSubject(), saved.getStatus());
+        return saved;
+    }
+
+    @Transactional
+    @Caching(evict = {
+        @CacheEvict(value = "schedules", allEntries = true),
+        @CacheEvict(value = "scheduleSearch", allEntries = true),
+        @CacheEvict(value = "publishedSchedules", allEntries = true),
+        @CacheEvict(value = "analytics", allEntries = true)
+    })
     public Schedule updateScheduleStatus(Long id, String status, String reason, String actorUsername) {
         Schedule s = scheduleRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Schedule not found with id " + id));
@@ -147,9 +223,18 @@ public class ScheduleService {
                 (reason != null ? "\nReason: " + reason : "")
         );
 
+        emitEvent("SCHEDULE_STATUS_CHANGED", updated.getId(), updated.getSubject(), updated.getStatus());
+
         return updated;
     }
 
+    @Transactional
+    @Caching(evict = {
+        @CacheEvict(value = "schedules", allEntries = true),
+        @CacheEvict(value = "scheduleSearch", allEntries = true),
+        @CacheEvict(value = "publishedSchedules", allEntries = true),
+        @CacheEvict(value = "analytics", allEntries = true)
+    })
     public void deleteSchedule(Long id, String actorUsername) {
         Schedule s = scheduleRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Schedule not found with id " + id));
@@ -158,5 +243,7 @@ public class ScheduleService {
 
         auditService.logAction(actorUsername, "DELETE_SCHEDULE", "Schedule", id,
                 "Deleted class '" + s.getSubject() + "' assigned to " + s.getProfessorName());
+
+        emitEvent("SCHEDULE_DELETED", id, s.getSubject(), "DELETED");
     }
 }

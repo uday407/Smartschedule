@@ -9,6 +9,10 @@ public class AIGenerateRequest {
     private List<String> rooms;
     private List<String> days;
     private List<String> timeSlots;
+    private Boolean respectRoomTypes = true;
+    private Boolean balanceDailyLoad = true;
+    private Boolean avoidSameSubjectSameDay = true;
+    private Integer maxDailyPerGroup = 4;
 
     public AIGenerateRequest() {}
 
@@ -29,4 +33,16 @@ public class AIGenerateRequest {
 
     public List<String> getTimeSlots() { return timeSlots; }
     public void setTimeSlots(List<String> timeSlots) { this.timeSlots = timeSlots; }
+
+    public Boolean getRespectRoomTypes() { return respectRoomTypes; }
+    public void setRespectRoomTypes(Boolean respectRoomTypes) { this.respectRoomTypes = respectRoomTypes; }
+
+    public Boolean getBalanceDailyLoad() { return balanceDailyLoad; }
+    public void setBalanceDailyLoad(Boolean balanceDailyLoad) { this.balanceDailyLoad = balanceDailyLoad; }
+
+    public Boolean getAvoidSameSubjectSameDay() { return avoidSameSubjectSameDay; }
+    public void setAvoidSameSubjectSameDay(Boolean avoidSameSubjectSameDay) { this.avoidSameSubjectSameDay = avoidSameSubjectSameDay; }
+
+    public Integer getMaxDailyPerGroup() { return maxDailyPerGroup; }
+    public void setMaxDailyPerGroup(Integer maxDailyPerGroup) { this.maxDailyPerGroup = maxDailyPerGroup; }
 }

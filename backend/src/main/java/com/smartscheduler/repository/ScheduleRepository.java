@@ -34,12 +34,12 @@ public interface ScheduleRepository extends JpaRepository<Schedule, Long> {
                                          @Param("subject") String subject,
                                          Pageable pageable);
 
-    @Query("SELECT s FROM Schedule s WHERE s.professorName = :prof AND s.day = :day AND s.time = :time AND (:id IS NULL OR s.id != :id)")
+    @Query("SELECT s FROM Schedule s WHERE s.professorName = :prof AND s.day = :day AND s.time = :time AND s.status != 'REJECTED' AND (:id IS NULL OR s.id != :id)")
     List<Schedule> findProfessorConflicts(@Param("prof") String professorName, @Param("day") String day, @Param("time") String time, @Param("id") Long excludeId);
 
-    @Query("SELECT s FROM Schedule s WHERE s.roomNumber = :room AND s.day = :day AND s.time = :time AND (:id IS NULL OR s.id != :id)")
+    @Query("SELECT s FROM Schedule s WHERE s.roomNumber = :room AND s.day = :day AND s.time = :time AND s.status != 'REJECTED' AND (:id IS NULL OR s.id != :id)")
     List<Schedule> findRoomConflicts(@Param("room") String roomNumber, @Param("day") String day, @Param("time") String time, @Param("id") Long excludeId);
 
-    @Query("SELECT s FROM Schedule s WHERE s.groupName = :group AND s.day = :day AND s.time = :time AND (:id IS NULL OR s.id != :id)")
+    @Query("SELECT s FROM Schedule s WHERE s.groupName = :group AND s.day = :day AND s.time = :time AND s.status != 'REJECTED' AND (:id IS NULL OR s.id != :id)")
     List<Schedule> findSectionConflicts(@Param("group") String groupName, @Param("day") String day, @Param("time") String time, @Param("id") Long excludeId);
 }

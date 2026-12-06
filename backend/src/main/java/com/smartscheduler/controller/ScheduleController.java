@@ -9,6 +9,7 @@ import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import java.security.Principal;
@@ -24,9 +25,32 @@ public class ScheduleController {
     @Autowired
     private ConflictService conflictService;
 
+    private List<Schedule> applyPrivacyFilter(List<Schedule> schedules, Authentication auth) {
+        boolean isStudent = auth != null && auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_STUDENT".equals(a.getAuthority()));
+        if (!isStudent) return schedules;
+        return schedules.stream().map(s -> {
+            Schedule copy = new Schedule();
+            copy.setId(s.getId());
+            copy.setProfessorName(s.getProfessorName());
+            copy.setProfessorEmail("protected@campus.edu");
+            copy.setSubject(s.getSubject());
+            copy.setDay(s.getDay());
+            copy.setTime(s.getTime());
+            copy.setGroupName(s.getGroupName());
+            copy.setRoomNumber(s.getRoomNumber());
+            copy.setCourseCode(s.getCourseCode());
+            copy.setSessionType(s.getSessionType());
+            copy.setDepartment(s.getDepartment());
+            copy.setStatus(s.getStatus());
+            copy.setCreatedAt(s.getCreatedAt());
+            return copy;
+        }).toList();
+    }
+
     @GetMapping
-    public ResponseEntity<List<Schedule>> getAllSchedules() {
-        return ResponseEntity.ok(scheduleService.getAllSchedules());
+    public ResponseEntity<List<Schedule>> getAllSchedules(Authentication auth) {
+        return ResponseEntity.ok(applyPrivacyFilter(scheduleService.getAllSchedules(), auth));
     }
 
     @GetMapping("/paged")
@@ -67,6 +91,15 @@ public class ScheduleController {
                                                        @RequestParam(defaultValue = "HOD") String role) {
         Schedule created = scheduleService.createSchedule(schedule, username, role);
         return ResponseEntity.ok(new ApiResponse(true, "Schedule submitted successfully! Status: " + created.getStatus(), created));
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<ApiResponse> updateSchedule(@PathVariable Long id,
+                                                      @Valid @RequestBody Schedule schedule,
+                                                      Principal principal) {
+        String actor = principal != null ? principal.getName() : "admin";
+        Schedule updated = scheduleService.updateSchedule(id, schedule, actor);
+        return ResponseEntity.ok(new ApiResponse(true, "Schedule updated successfully!", updated));
     }
 
     @PutMapping("/{id}/approval")
