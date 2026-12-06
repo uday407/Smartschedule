@@ -19,6 +19,7 @@ public class CustomUserDetailsService implements UserDetailsService {
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
         String cleanUsername = username != null ? username.trim() : "";
         User user = userRepository.findByUsernameIgnoreCase(cleanUsername)
+                .or(() -> userRepository.findFirstByEmailIgnoreCase(cleanUsername))
                 .orElseThrow(() -> new UsernameNotFoundException("User not found: " + cleanUsername));
 
         String roleName = user.getRole().startsWith("ROLE_") ? user.getRole() : "ROLE_" + user.getRole();

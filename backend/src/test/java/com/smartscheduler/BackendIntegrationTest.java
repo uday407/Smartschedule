@@ -158,6 +158,14 @@ public class BackendIntegrationTest {
                     .andExpect(jsonPath("$.success", is(true)))
                     .andExpect(jsonPath("$.data.mobile", is("+91 98765 11111")))
                     .andExpect(jsonPath("$.data.email", is(creds[0] + "@campus.edu")));
+
+            // Verify login & forgot-password OTP work using the updated Contact Email
+            loginAndGetToken(creds[0] + "@campus.edu", creds[1]);
+            mockMvc.perform(post("/api/auth/forgot-password")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(String.format("{\"username\":\"%s@campus.edu\"}", creds[0])))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.success", is(true)));
         }
     }
 }

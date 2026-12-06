@@ -64,7 +64,7 @@ public class AuthController {
         SecurityContextHolder.getContext().setAuthentication(authentication);
         String jwt = tokenProvider.generateToken(authentication);
 
-        User user = userRepository.findByUsernameIgnoreCase(cleanUsername).orElseThrow();
+        User user = resolveUserByIdentifier(cleanUsername).orElseThrow();
         RefreshToken refreshToken = refreshTokenService.createRefreshToken(user.getUsername());
 
         auditService.logAction(user.getUsername(), "USER_LOGIN", "User", user.getId(), "User logged in successfully");
@@ -84,10 +84,22 @@ public class AuthController {
         return ResponseEntity.ok(authResponse);
     }
 
+    private Optional<User> resolveUserByIdentifier(String identifier) {
+        String clean = identifier != null ? identifier.trim() : "";
+        if (clean.isEmpty()) return Optional.empty();
+        return userRepository.findByUsernameIgnoreCase(clean)
+                .or(() -> userRepository.findFirstByEmailIgnoreCase(clean));
+    }
+
     private String resolveUserEmail(User user) {
         if (user.getEmail() != null && !user.getEmail().isBlank()) return user.getEmail();
         if (user.getUsername() != null && user.getUsername().contains("@")) return user.getUsername();
         return "";
+    }
+
+    private String resolveOtpRecipient(User user) {
+        String email = resolveUserEmail(user);
+        return !email.isBlank() ? email : user.getUsername();
     }
 
     @PostMapping("/refreshtoken")
@@ -120,15 +132,27 @@ public class AuthController {
 
     @PostMapping("/register")
     public ResponseEntity<ApiResponse> register(@RequestBody User user) {
-        if (userRepository.existsByUsername(user.getUsername())) {
+        String cleanUsername = user.getUsername() != null ? user.getUsername().trim() : "";
+        if (cleanUsername.isEmpty()) {
+            return ResponseEntity.badRequest().body(new ApiResponse(false, "Academic ID / Email is required!"));
+        }
+        user.setUsername(cleanUsername);
+        if (userRepository.existsByUsername(cleanUsername) || userRepository.findByUsernameIgnoreCase(cleanUsername).isPresent()) {
             return ResponseEntity.badRequest().body(new ApiResponse(false, "Username is already taken!"));
+        }
+        if (user.getEmail() != null && !user.getEmail().isBlank()) {
+            String cleanEmail = user.getEmail().trim();
+            user.setEmail(cleanEmail);
+            if (resolveUserByIdentifier(cleanEmail).isPresent()) {
+                return ResponseEntity.badRequest().body(new ApiResponse(false, "Email address is already registered!"));
+            }
         }
 
         if (user.getRole() == null || user.getRole().isEmpty()) {
             user.setRole("PROFESSOR");
         }
-        if ((user.getEmail() == null || user.getEmail().isBlank()) && user.getUsername() != null && user.getUsername().contains("@")) {
-            user.setEmail(user.getUsername().trim());
+        if ((user.getEmail() == null || user.getEmail().isBlank()) && cleanUsername.contains("@")) {
+            user.setEmail(cleanUsername);
         }
         if (user.getPassword() != null && passwordEncoder != null && !user.getPassword().startsWith("$2a$")) {
             user.setPassword(passwordEncoder.encode(user.getPassword().trim()));
@@ -147,9 +171,10 @@ public class AuthController {
         auditService.logAction("ADMIN", "REGISTER_USER", "User", saved.getId(), "Registered new user: " + saved.getUsername() + " (" + saved.getRole() + ")");
 
         // Dispatch verification email (fast HTTPS/SMTP with Render Free Tier fallback)
-        boolean sent = emailService.sendVerificationCodeSync(saved.getUsername(), code);
+        String otpTarget = resolveOtpRecipient(saved);
+        boolean sent = emailService.sendVerificationCodeSync(otpTarget, code);
         if (sent) {
-            return ResponseEntity.ok(new ApiResponse(true, "Account created! 6-digit verification OTP sent to " + saved.getUsername() + ".", Map.of("emailSent", true)));
+            return ResponseEntity.ok(new ApiResponse(true, "Account created! 6-digit verification OTP sent to " + otpTarget + ".", Map.of("emailSent", true)));
         }
         return ResponseEntity.ok(new ApiResponse(true,
                 "Account created! Outbound SMTP is restricted on free cloud hosting — use In-App OTP: " + code,
@@ -159,7 +184,7 @@ public class AuthController {
     @PostMapping("/verify-email")
     public ResponseEntity<ApiResponse> verifyEmail(@Valid @RequestBody VerifyEmailRequest request) {
         String cleanUser = request.getUsername() != null ? request.getUsername().trim() : "";
-        Optional<User> userOpt = userRepository.findByUsernameIgnoreCase(cleanUser);
+        Optional<User> userOpt = resolveUserByIdentifier(cleanUser);
         if (userOpt.isEmpty()) {
             return ResponseEntity.badRequest().body(new ApiResponse(false, "User not found!"));
         }
@@ -195,7 +220,7 @@ public class AuthController {
         }
 
         String cleanUser = username.trim();
-        Optional<User> userOpt = userRepository.findByUsernameIgnoreCase(cleanUser);
+        Optional<User> userOpt = resolveUserByIdentifier(cleanUser);
         if (userOpt.isEmpty()) {
             return ResponseEntity.badRequest().body(new ApiResponse(false, "User not found!"));
         }
@@ -210,7 +235,7 @@ public class AuthController {
         user.setVerificationCodeExpiry(LocalDateTime.now().plusMinutes(15));
         userRepository.save(user);
 
-        boolean sent = emailService.sendVerificationCodeSync(user.getUsername(), code);
+        boolean sent = emailService.sendVerificationCodeSync(resolveOtpRecipient(user), code);
         auditService.logAction(user.getUsername(), "RESEND_VERIFICATION_CODE", "User", user.getId(), "Resent email verification OTP");
 
         if (sent) {
@@ -227,7 +252,7 @@ public class AuthController {
         String oldPassword = data.get("oldPassword");
         String newPassword = data.get("newPassword");
 
-        Optional<User> found = userRepository.findByUsername(username);
+        Optional<User> found = resolveUserByIdentifier(username);
         if (found.isPresent()) {
             User u = found.get();
             boolean matches = passwordEncoder != null
@@ -236,7 +261,7 @@ public class AuthController {
             if (matches) {
                 u.setPassword(passwordEncoder != null ? passwordEncoder.encode(newPassword) : newPassword);
                 userRepository.save(u);
-                auditService.logAction(username, "CHANGE_PASSWORD", "User", u.getId(), "Updated password successfully");
+                auditService.logAction(u.getUsername(), "CHANGE_PASSWORD", "User", u.getId(), "Updated password successfully");
                 return ResponseEntity.ok(new ApiResponse(true, "Password updated successfully!"));
             }
         }
@@ -250,7 +275,7 @@ public class AuthController {
             return ResponseEntity.badRequest().body(new ApiResponse(false, "Email / username is required!"));
         }
 
-        Optional<User> userOpt = userRepository.findByUsernameIgnoreCase(username);
+        Optional<User> userOpt = resolveUserByIdentifier(username);
         if (userOpt.isEmpty()) {
             return ResponseEntity.badRequest().body(new ApiResponse(false, "No account found for '" + username + "'."));
         }
@@ -261,7 +286,7 @@ public class AuthController {
         user.setVerificationCodeExpiry(LocalDateTime.now().plusMinutes(15));
         userRepository.save(user);
 
-        boolean sent = emailService.sendPasswordResetOtpSync(user.getUsername(), code);
+        boolean sent = emailService.sendPasswordResetOtpSync(resolveOtpRecipient(user), code);
         auditService.logAction(user.getUsername(), "FORGOT_PASSWORD_OTP", "User", user.getId(), "Dispatched password reset OTP to email");
 
         if (sent) {
@@ -282,7 +307,7 @@ public class AuthController {
             return ResponseEntity.badRequest().body(new ApiResponse(false, "Username, OTP code, and new password are required!"));
         }
 
-        Optional<User> userOpt = userRepository.findByUsernameIgnoreCase(username);
+        Optional<User> userOpt = resolveUserByIdentifier(username);
         if (userOpt.isEmpty()) {
             return ResponseEntity.badRequest().body(new ApiResponse(false, "User not found!"));
         }
@@ -328,7 +353,14 @@ public class AuthController {
             user.setMobile(body.get("mobile") != null ? body.get("mobile").trim() : "");
         }
         if (body.containsKey("email")) {
-            user.setEmail(body.get("email") != null ? body.get("email").trim() : "");
+            String newEmail = body.get("email") != null ? body.get("email").trim() : "";
+            if (!newEmail.isEmpty()) {
+                Optional<User> existingOwner = resolveUserByIdentifier(newEmail);
+                if (existingOwner.isPresent() && !existingOwner.get().getUsername().equalsIgnoreCase(user.getUsername())) {
+                    return ResponseEntity.badRequest().body(new ApiResponse(false, "That email address is already linked to another account."));
+                }
+            }
+            user.setEmail(newEmail);
         }
         if (body.containsKey("department") && body.get("department") != null && !body.get("department").trim().isEmpty()) {
             user.setDepartment(body.get("department").trim());
