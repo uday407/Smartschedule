@@ -21,17 +21,24 @@ import java.util.Arrays;
 @SpringBootApplication
 public class BackendApplication {
     public static void main(String[] args) {
-        String dbUrl = System.getenv("SPRING_DATASOURCE_URL");
-        if (dbUrl != null && dbUrl.toLowerCase().contains("postgresql")) {
-            System.setProperty("spring.datasource.driver-class-name", "org.postgresql.Driver");
-            System.setProperty("spring.jpa.database-platform", "org.hibernate.dialect.PostgreSQLDialect");
-            System.setProperty("spring.jpa.properties.hibernate.dialect", "org.hibernate.dialect.PostgreSQLDialect");
-        } else {
-            System.setProperty("spring.datasource.driver-class-name", "org.h2.Driver");
-            System.setProperty("spring.jpa.database-platform", "org.hibernate.dialect.H2Dialect");
-            System.setProperty("spring.jpa.properties.hibernate.dialect", "org.hibernate.dialect.H2Dialect");
-        }
+        configureDatasourceDialect(System.getenv("SPRING_DATASOURCE_URL"));
         SpringApplication.run(BackendApplication.class, args);
+    }
+
+    static void configureDatasourceDialect(String dbUrl) {
+        String lower = dbUrl != null ? dbUrl.toLowerCase() : "";
+        String driver = "org.h2.Driver";
+        String dialect = "org.hibernate.dialect.H2Dialect";
+        if (lower.contains("postgresql")) {
+            driver = "org.postgresql.Driver";
+            dialect = "org.hibernate.dialect.PostgreSQLDialect";
+        } else if (lower.contains("mysql")) {
+            driver = "com.mysql.cj.jdbc.Driver";
+            dialect = "org.hibernate.dialect.MySQLDialect";
+        }
+        System.setProperty("spring.datasource.driver-class-name", driver);
+        System.setProperty("spring.jpa.database-platform", dialect);
+        System.setProperty("spring.jpa.properties.hibernate.dialect", dialect);
     }
 
     @Bean
