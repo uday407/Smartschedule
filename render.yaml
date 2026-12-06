@@ -31,4 +31,4 @@ services:
         destination: /index.html
     envVars:
       - key: VITE_API_URL
-        value: "https://smartscheduler-backend-us41.onrender.com"
+        value: "https://smartscheduler-plus-api.onrender.com"

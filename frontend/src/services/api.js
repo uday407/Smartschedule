@@ -6,8 +6,12 @@ export const getApiBaseUrl = () => {
         url = url.trim();
         if (!url.startsWith('http://') && !url.startsWith('https://')) url = `https://${url}`;
         url = url.endsWith('/') ? url.slice(0, -1) : url;
-        if (url.includes('smartscheduler-backend.onrender.com') || url.includes('app-backend-94b1.onrender.com')) {
-            return 'https://smartscheduler-backend-us41.onrender.com';
+        if (
+            url.includes('smartscheduler-backend.onrender.com') ||
+            url.includes('app-backend-94b1.onrender.com') ||
+            url.includes('smartscheduler-backend-us41.onrender.com')
+        ) {
+            return 'https://smartscheduler-plus-api.onrender.com';
         }
         return url;
     }
@@ -15,7 +19,7 @@ export const getApiBaseUrl = () => {
         if (window.location.origin.includes('localhost') || window.location.origin.includes('127.0.0.1')) {
             return 'http://localhost:8080';
         }
-        return 'https://smartscheduler-backend-us41.onrender.com';
+        return 'https://smartscheduler-plus-api.onrender.com';
     }
     return 'http://localhost:8080';
 };
