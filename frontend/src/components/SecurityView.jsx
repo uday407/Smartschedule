@@ -3,8 +3,17 @@ import api from '../services/api';
 import { useToast } from './ToastContext';
 import PasswordInput from './PasswordInput';
 
-export default function SecurityView({ user }) {
+export default function SecurityView({ user, onUserUpdate }) {
     const { showToast } = useToast();
+    const [profile, setProfile] = useState({
+        fullName: user.fullName || '',
+        email: user.email || (user.username?.includes('@') ? user.username : ''),
+        mobile: user.mobile || '',
+        department: user.department || 'Computer Science',
+        section: user.section || (user.role === 'STUDENT' ? 'Group A' : ''),
+    });
+    const [savingProfile, setSavingProfile] = useState(false);
+
     const [oldPassword, setOldPassword] = useState('');
     const [newPassword, setNewPassword] = useState('');
     const [otp, setOtp] = useState('');
@@ -12,12 +21,34 @@ export default function SecurityView({ user }) {
 
     // Email diagnostics (HOD)
     const [emailStatus, setEmailStatus] = useState(null);
-    const [testRecipient, setTestRecipient] = useState('n.udaykumar2005@gmail.com');
+    const [testRecipient, setTestRecipient] = useState('udaykumar042005@gmail.com');
     const [emailTesting, setEmailTesting] = useState(false);
 
     // Backup & Restore (HOD)
     const [replaceExisting, setReplaceExisting] = useState(false);
     const [restoring, setRestoring] = useState(false);
+
+    const onUserUpdateRef = React.useRef(onUserUpdate);
+    onUserUpdateRef.current = onUserUpdate;
+
+    const loadProfile = useCallback(async () => {
+        try {
+            const r = await api.get('/api/auth/profile');
+            if (r.data) {
+                setProfile({
+                    fullName: r.data.fullName || '',
+                    email: r.data.email || '',
+                    mobile: r.data.mobile || '',
+                    department: r.data.department || 'Computer Science',
+                    section: r.data.section || '',
+                });
+                setVerified(r.data.emailVerified !== false);
+                onUserUpdateRef.current?.(r.data);
+            }
+        } catch {
+            // fallback to stored user
+        }
+    }, []);
 
     const loadEmailStatus = useCallback(async () => {
         if (user.role !== 'HOD') return;
@@ -31,8 +62,25 @@ export default function SecurityView({ user }) {
     }, [user.role]);
 
     useEffect(() => {
+        loadProfile();
         loadEmailStatus();
-    }, [loadEmailStatus]);
+    }, [loadProfile, loadEmailStatus]);
+
+    const handleSaveProfile = async (e) => {
+        e.preventDefault();
+        setSavingProfile(true);
+        try {
+            const r = await api.put('/api/auth/profile', profile);
+            if (r.data?.data) {
+                onUserUpdate?.(r.data.data);
+            }
+            showToast(r.data?.message || 'Profile updated successfully!', 'success');
+        } catch (err) {
+            showToast(err.response?.data?.message || 'Failed to update profile.', 'error');
+        } finally {
+            setSavingProfile(false);
+        }
+    };
 
     const strengthScore =
         (newPassword.length >= 6 ? 1 : 0) +
@@ -125,23 +173,29 @@ export default function SecurityView({ user }) {
         <div>
             <div className="page-header">
                 <div>
-                    <h2>🔒 Academic Profile, Security &amp; System Ops</h2>
-                    <p className="page-subtitle">Manage institutional credentials, email SMTP verification, and disaster recovery backups.</p>
+                    <h2>👤 My Academic Profile &amp; Security</h2>
+                    <p className="page-subtitle">
+                        View and update your personal details (name, phone, email, department) and password for Student, Faculty &amp; HOD accounts.
+                    </p>
                 </div>
+                <span className="badge badge-blue" style={{ padding: '6px 12px', fontSize: '12px' }}>
+                    {user.role === 'HOD' ? '🏛️ HOD / Admin' : user.role === 'STUDENT' ? '🎒 Student' : '👨‍🏫 Faculty'}
+                </span>
             </div>
 
             <div className="chart-grid" style={{ alignItems: 'start' }}>
-                <div className="card-surface">
+                {/* Editable Profile Form (All Roles: Student, Teacher, HOD) */}
+                <form onSubmit={handleSaveProfile} className="card-surface">
                     <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginBottom: '18px' }}>
                         <div className="navbar-avatar" style={{ width: '54px', height: '54px', fontSize: '20px' }}>
-                            {(user.fullName || 'U').charAt(0)}
+                            {(profile.fullName || user.fullName || 'U').charAt(0)}
                         </div>
-                        <div>
-                            <h3 style={{ fontSize: '17px' }}>{user.fullName}</h3>
-                            <div style={{ fontSize: '12.5px', color: '#64748b' }}>
-                                {user.username} • {user.department || 'Computer Science'}
+                        <div style={{ minWidth: 0 }}>
+                            <h3 style={{ fontSize: '17px' }}>{profile.fullName || user.fullName}</h3>
+                            <div style={{ fontSize: '12.5px', color: '#64748b', wordBreak: 'break-word' }}>
+                                ID: <code>{user.username}</code>
                             </div>
-                            <div style={{ display: 'flex', gap: '6px', marginTop: '6px' }}>
+                            <div style={{ display: 'flex', gap: '6px', marginTop: '6px', flexWrap: 'wrap' }}>
                                 <span className="badge badge-blue">{user.role}</span>
                                 <span className={`badge ${verified ? 'badge-green' : 'badge-amber'}`}>
                                     {verified ? '✓ Email Verified' : 'Pending Verification'}
@@ -150,18 +204,92 @@ export default function SecurityView({ user }) {
                         </div>
                     </div>
 
+                    <div style={{ display: 'grid', gap: '12px' }}>
+                        <div>
+                            <label className="input-label" htmlFor="prof-fullname">Full Name</label>
+                            <input
+                                id="prof-fullname"
+                                className="input-base"
+                                value={profile.fullName}
+                                onChange={(e) => setProfile({ ...profile, fullName: e.target.value })}
+                                required
+                            />
+                        </div>
+
+                        <div className="modal-grid-2">
+                            <div>
+                                <label className="input-label" htmlFor="prof-email">Contact Email</label>
+                                <input
+                                    id="prof-email"
+                                    type="email"
+                                    className="input-base"
+                                    placeholder="yourname@gmail.com"
+                                    value={profile.email}
+                                    onChange={(e) => setProfile({ ...profile, email: e.target.value })}
+                                />
+                            </div>
+                            <div>
+                                <label className="input-label" htmlFor="prof-mobile">Phone Number</label>
+                                <input
+                                    id="prof-mobile"
+                                    type="tel"
+                                    className="input-base"
+                                    placeholder="+91 98765 43210"
+                                    value={profile.mobile}
+                                    onChange={(e) => setProfile({ ...profile, mobile: e.target.value })}
+                                />
+                            </div>
+                        </div>
+
+                        <div className="modal-grid-2">
+                            <div>
+                                <label className="input-label" htmlFor="prof-dept">Department</label>
+                                <select
+                                    id="prof-dept"
+                                    className="input-base"
+                                    value={profile.department}
+                                    onChange={(e) => setProfile({ ...profile, department: e.target.value })}
+                                >
+                                    <option value="Computer Science">Computer Science</option>
+                                    <option value="Artificial Intelligence">Artificial Intelligence</option>
+                                    <option value="Information Technology">Information Technology</option>
+                                    <option value="Data Science">Data Science</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label className="input-label" htmlFor="prof-section">Section / Batch</label>
+                                <select
+                                    id="prof-section"
+                                    className="input-base"
+                                    value={profile.section}
+                                    onChange={(e) => setProfile({ ...profile, section: e.target.value })}
+                                >
+                                    <option value="">All / Faculty</option>
+                                    <option value="Group A">Group A</option>
+                                    <option value="Group B">Group B</option>
+                                    <option value="Group C">Group C</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <button type="submit" disabled={savingProfile} className="btn btn-emerald" style={{ width: '100%' }}>
+                            {savingProfile ? 'Saving Profile…' : '💾 Save Profile Changes'}
+                        </button>
+                    </div>
+
                     {!verified && (
-                        <form onSubmit={handleVerifyOtp} style={{ padding: '14px', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '10px', display: 'grid', gap: '10px' }}>
+                        <div style={{ marginTop: '14px', padding: '14px', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '10px', display: 'grid', gap: '10px' }}>
                             <strong style={{ fontSize: '13px', color: '#92400e' }}>Verify Academic Email</strong>
                             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
-                                <input className="input-base" placeholder="6-digit OTP" value={otp} onChange={(e) => setOtp(e.target.value)} required />
-                                <button type="submit" className="btn btn-emerald">Verify</button>
+                                <input className="input-base" style={{ flex: 1, minWidth: '140px' }} placeholder="6-digit OTP" value={otp} onChange={(e) => setOtp(e.target.value)} />
+                                <button type="button" onClick={handleVerifyOtp} className="btn btn-emerald">Verify</button>
                                 <button type="button" className="btn btn-outline" onClick={handleSendOtp}>Send OTP</button>
                             </div>
-                        </form>
+                        </div>
                     )}
-                </div>
+                </form>
 
+                {/* Password Update (All Roles) */}
                 <form onSubmit={handleChange} className="card-surface">
                     <h3 style={{ fontSize: '16px', marginBottom: '14px' }}>🔑 Update Account Password (BCrypt)</h3>
                     <div style={{ marginBottom: '14px' }}>
@@ -189,14 +317,14 @@ export default function SecurityView({ user }) {
                 <div className="chart-grid" style={{ alignItems: 'start' }}>
                     <div className="card-surface">
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-                            <h3 style={{ fontSize: '16px' }}>📧 Email Integration &amp; SMTP Diagnostics</h3>
+                            <h3 style={{ fontSize: '16px' }}>📧 Email Integration &amp; Brevo Diagnostics</h3>
                             <span className={`badge ${emailStatus?.configured ? 'badge-green' : 'badge-amber'}`}>
-                                {emailStatus?.configured ? 'SMTP Configured' : 'Fallback Mode'}
+                                {emailStatus?.brevoActive ? 'Brevo HTTPS Active' : emailStatus?.configured ? 'SMTP Configured' : 'Fallback Mode'}
                             </span>
                         </div>
                         {emailStatus && (
                             <div style={{ fontSize: '12.5px', color: '#475569', background: '#f8fafc', padding: '12px', borderRadius: '10px', marginBottom: '14px', lineHeight: 1.6 }}>
-                                <div><strong>SMTP Host:</strong> <code>{emailStatus.host}:{emailStatus.port}</code></div>
+                                <div><strong>Provider:</strong> <code>{emailStatus.brevoActive ? 'Brevo HTTPS (Port 443)' : `${emailStatus.host}:${emailStatus.port}`}</code></div>
                                 <div><strong>Sender Account:</strong> <code>{emailStatus.senderEmail || 'Not set'}</code></div>
                                 <div><strong>Last Dispatch Status:</strong> <strong>{emailStatus.lastStatus}</strong> ({emailStatus.totalSentCount} sent)</div>
                                 {emailStatus.lastError && (
@@ -209,13 +337,13 @@ export default function SecurityView({ user }) {
                                 type="email"
                                 className="input-base"
                                 style={{ flex: 1, minWidth: '180px' }}
-                                placeholder="Recipient email for SMTP test"
+                                placeholder="Recipient email for test"
                                 value={testRecipient}
                                 onChange={(e) => setTestRecipient(e.target.value)}
                                 required
                             />
                             <button type="submit" disabled={emailTesting} className="btn btn-primary">
-                                {emailTesting ? 'Testing SMTP…' : 'Send Test Email'}
+                                {emailTesting ? 'Sending…' : 'Send Test Email'}
                             </button>
                         </form>
                     </div>

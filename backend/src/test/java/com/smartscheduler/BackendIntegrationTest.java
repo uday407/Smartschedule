@@ -135,4 +135,29 @@ public class BackendIntegrationTest {
                         .content(String.format("{\"username\":\"uday\",\"code\":\"%s\",\"newPassword\":\"123\"}", code2)))
                 .andExpect(status().isOk());
     }
+
+    @Test
+    public void testProfileReadAndUpdateForAllRoles() throws Exception {
+        for (String[] creds : new String[][]{{"student", "123"}, {"uday", "123"}, {"admin", "admin123"}}) {
+            String token = loginAndGetToken(creds[0], creds[1]);
+
+            mockMvc.perform(get("/api/auth/profile")
+                            .header("Authorization", "Bearer " + token))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.username", is(creds[0])));
+
+            String payload = String.format(
+                    "{\"mobile\":\"+91 98765 11111\",\"email\":\"%s@campus.edu\",\"department\":\"Computer Science\",\"section\":\"Group B\"}",
+                    creds[0]);
+
+            mockMvc.perform(put("/api/auth/profile")
+                            .header("Authorization", "Bearer " + token)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(payload))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.success", is(true)))
+                    .andExpect(jsonPath("$.data.mobile", is("+91 98765 11111")))
+                    .andExpect(jsonPath("$.data.email", is(creds[0] + "@campus.edu")));
+        }
+    }
 }

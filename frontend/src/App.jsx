@@ -101,6 +101,8 @@ function AppContent() {
             role: authData.role,
             department: authData.department,
             mobile: authData.mobile,
+            email: authData.email,
+            section: authData.section,
             emailVerified: authData.emailVerified,
         };
         localStorage.setItem('user', JSON.stringify(u));
@@ -109,6 +111,14 @@ function AppContent() {
         setView('analytics');
         showToast(`Welcome, ${u.fullName}!`, 'success');
     };
+
+    const handleUserUpdate = useCallback((updatedFields) => {
+        setUser((prev) => {
+            const next = { ...prev, ...updatedFields };
+            localStorage.setItem('user', JSON.stringify(next));
+            return next;
+        });
+    }, []);
 
     const handleLogout = async () => {
         try {
@@ -255,7 +265,7 @@ function AppContent() {
                     {user.role === 'HOD' && <NavBtn icon="📜" label="Audit Trail" active={view === 'audit'} onClick={() => navigate('audit')} badge="HOD" />}
 
                     <div className="sidebar-section-label">Account</div>
-                    <NavBtn icon="🔒" label="Security & Profile" active={view === 'password'} onClick={() => navigate('password')} />
+                    <NavBtn icon="👤" label="My Profile & Security" active={view === 'password'} onClick={() => navigate('password')} />
 
                     <div className="sidebar-campus-card">
                         <div style={{ fontWeight: 700, marginBottom: '3px' }}>🎓 SmartScheduler-Plus</div>
@@ -281,7 +291,7 @@ function AppContent() {
                     {view === 'ai' && <AIGeneratorView user={user} refreshKey={refreshKey} />}
                     {view === 'rooms' && <RoomsView user={user} refreshKey={refreshKey} />}
                     {view === 'audit' && user.role === 'HOD' && <AuditLogView refreshKey={refreshKey} />}
-                    {view === 'password' && <SecurityView user={user} />}
+                    {view === 'password' && <SecurityView user={user} onUserUpdate={handleUserUpdate} />}
 
                     <footer className="app-footer no-print">
                         <span><strong>SmartScheduler-Plus</strong> • Academic Timetable &amp; Campus AI Platform</span>

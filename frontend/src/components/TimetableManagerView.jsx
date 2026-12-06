@@ -11,7 +11,7 @@ export default function TimetableManagerView({ user, refreshKey }) {
     const [rooms, setRooms] = useState([]);
     const [viewMode, setViewMode] = useState(() => (typeof window !== 'undefined' && window.innerWidth <= 768 ? 'cards' : 'grid')); // 'grid' | 'cards'
     const [search, setSearch] = useState('');
-    const [selectedGroup, setSelectedGroup] = useState(user.role === 'STUDENT' ? 'Group A' : 'ALL');
+    const [selectedGroup, setSelectedGroup] = useState(user.role === 'STUDENT' ? (user.section || 'Group A') : 'ALL');
     const [selectedStatus, setSelectedStatus] = useState(user.role === 'STUDENT' ? 'PUBLISHED' : 'ALL');
     const [showOnlyMine, setShowOnlyMine] = useState(false);
     const [conflictMsg, setConflictMsg] = useState({ ok: null, text: '' });

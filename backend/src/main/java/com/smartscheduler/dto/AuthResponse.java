@@ -9,6 +9,8 @@ public class AuthResponse {
     private String role;
     private String department;
     private String mobile;
+    private String email;
+    private String section;
     private boolean emailVerified = true;
 
     public AuthResponse() {}
@@ -66,6 +68,12 @@ public class AuthResponse {
 
     public String getMobile() { return mobile; }
     public void setMobile(String mobile) { this.mobile = mobile; }
+
+    public String getEmail() { return email; }
+    public void setEmail(String email) { this.email = email; }
+
+    public String getSection() { return section; }
+    public void setSection(String section) { this.section = section; }
 
     public boolean isEmailVerified() { return emailVerified; }
     public void setEmailVerified(boolean emailVerified) { this.emailVerified = emailVerified; }

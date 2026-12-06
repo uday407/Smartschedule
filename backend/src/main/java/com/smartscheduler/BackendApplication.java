@@ -46,6 +46,8 @@ public class BackendApplication {
             admin.setFullName("Head of Department (CS)");
             admin.setRole("HOD");
             admin.setDepartment("Computer Science");
+            if (admin.getEmail() == null) admin.setEmail("hod.cs@university.edu");
+            if (admin.getMobile() == null) admin.setMobile("+91 90000 00001");
             admin.setEmailVerified(true);
             userRepository.save(admin);
 
@@ -55,6 +57,8 @@ public class BackendApplication {
             uday.setFullName("Dr. Uday Kumar");
             uday.setRole("PROFESSOR");
             uday.setDepartment("Computer Science");
+            if (uday.getEmail() == null) uday.setEmail("n.udaykumar2005@gmail.com");
+            if (uday.getMobile() == null) uday.setMobile("+91 90000 00002");
             uday.setEmailVerified(true);
             userRepository.save(uday);
 
@@ -64,6 +68,9 @@ public class BackendApplication {
             student.setFullName("Aarav Mehta (Group A)");
             student.setRole("STUDENT");
             student.setDepartment("Computer Science");
+            if (student.getSection() == null) student.setSection("Group A");
+            if (student.getEmail() == null) student.setEmail("aarav.student@university.edu");
+            if (student.getMobile() == null) student.setMobile("+91 90000 00003");
             student.setEmailVerified(true);
             userRepository.save(student);
 

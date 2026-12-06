@@ -11,6 +11,7 @@ export default function LoginView({ onLogin }) {
         fullName: '',
         department: 'Computer Science',
         mobile: '',
+        section: 'Group A',
         role: 'PROFESSOR',
     });
     const [verifyForm, setVerifyForm] = useState({ username: '', code: '' });
@@ -362,6 +363,30 @@ export default function LoginView({ onLogin }) {
                                         <option value="PROFESSOR">Professor / Faculty</option>
                                         <option value="STUDENT">Student</option>
                                         <option value="HOD">HOD / Dean</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div className="modal-grid-2" style={{ marginBottom: '12px' }}>
+                                <div>
+                                    <label style={lblStyle}>PHONE NUMBER</label>
+                                    <input
+                                        type="tel"
+                                        className="login-input"
+                                        placeholder="+91 98765 43210"
+                                        value={regForm.mobile}
+                                        onChange={(e) => setRegForm({ ...regForm, mobile: e.target.value })}
+                                    />
+                                </div>
+                                <div>
+                                    <label style={lblStyle}>SECTION / BATCH</label>
+                                    <select
+                                        className="login-input"
+                                        value={regForm.section}
+                                        onChange={(e) => setRegForm({ ...regForm, section: e.target.value })}
+                                    >
+                                        <option value="Group A">Group A</option>
+                                        <option value="Group B">Group B</option>
+                                        <option value="Group C">Group C</option>
                                     </select>
                                 </div>
                             </div>

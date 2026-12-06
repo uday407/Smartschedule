@@ -29,6 +29,8 @@ public class User {
 
     private String department;
     private String mobile;
+    private String email;
+    private String section;
     private String imageUrl;
 
     @Column(nullable = false)
@@ -72,6 +74,12 @@ public class User {
 
     public String getMobile() { return mobile; }
     public void setMobile(String mobile) { this.mobile = mobile; }
+
+    public String getEmail() { return email; }
+    public void setEmail(String email) { this.email = email; }
+
+    public String getSection() { return section; }
+    public void setSection(String section) { this.section = section; }
 
     public String getImageUrl() { return imageUrl; }
     public void setImageUrl(String imageUrl) { this.imageUrl = imageUrl; }

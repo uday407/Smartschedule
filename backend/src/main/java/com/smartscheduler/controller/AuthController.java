@@ -20,7 +20,9 @@ import org.springframework.web.bind.annotation.*;
 
 import com.smartscheduler.dto.VerifyEmailRequest;
 import com.smartscheduler.service.EmailService;
+import java.security.Principal;
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.Random;
 import java.util.Map;
 import java.util.Optional;
@@ -67,7 +69,7 @@ public class AuthController {
 
         auditService.logAction(user.getUsername(), "USER_LOGIN", "User", user.getId(), "User logged in successfully");
 
-        return ResponseEntity.ok(new AuthResponse(
+        AuthResponse authResponse = new AuthResponse(
                 jwt,
                 refreshToken.getToken(),
                 user.getUsername(),
@@ -76,7 +78,16 @@ public class AuthController {
                 user.getDepartment(),
                 user.getMobile(),
                 user.isEmailVerified()
-        ));
+        );
+        authResponse.setEmail(resolveUserEmail(user));
+        authResponse.setSection(user.getSection());
+        return ResponseEntity.ok(authResponse);
+    }
+
+    private String resolveUserEmail(User user) {
+        if (user.getEmail() != null && !user.getEmail().isBlank()) return user.getEmail();
+        if (user.getUsername() != null && user.getUsername().contains("@")) return user.getUsername();
+        return "";
     }
 
     @PostMapping("/refreshtoken")
@@ -115,6 +126,9 @@ public class AuthController {
 
         if (user.getRole() == null || user.getRole().isEmpty()) {
             user.setRole("PROFESSOR");
+        }
+        if ((user.getEmail() == null || user.getEmail().isBlank()) && user.getUsername() != null && user.getUsername().contains("@")) {
+            user.setEmail(user.getUsername().trim());
         }
         if (user.getPassword() != null && passwordEncoder != null && !user.getPassword().startsWith("$2a$")) {
             user.setPassword(passwordEncoder.encode(user.getPassword().trim()));
@@ -290,6 +304,61 @@ public class AuthController {
 
         auditService.logAction(user.getUsername(), "RESET_PASSWORD", "User", user.getId(), "Password reset successfully via Email OTP");
         return ResponseEntity.ok(new ApiResponse(true, "Password reset successful! You can now sign in with your new password."));
+    }
+
+    @GetMapping("/profile")
+    public ResponseEntity<?> getMyProfile(Principal principal) {
+        if (principal == null) {
+            return ResponseEntity.status(401).body(new ApiResponse(false, "Authentication required."));
+        }
+        User user = userRepository.findByUsernameIgnoreCase(principal.getName()).orElseThrow();
+        return ResponseEntity.ok(toProfileMap(user));
+    }
+
+    @PutMapping("/profile")
+    public ResponseEntity<ApiResponse> updateMyProfile(@RequestBody Map<String, String> body, Principal principal) {
+        if (principal == null) {
+            return ResponseEntity.status(401).body(new ApiResponse(false, "Authentication required."));
+        }
+        User user = userRepository.findByUsernameIgnoreCase(principal.getName()).orElseThrow();
+        if (body.get("fullName") != null && !body.get("fullName").trim().isEmpty()) {
+            user.setFullName(body.get("fullName").trim());
+        }
+        if (body.containsKey("mobile")) {
+            user.setMobile(body.get("mobile") != null ? body.get("mobile").trim() : "");
+        }
+        if (body.containsKey("email")) {
+            user.setEmail(body.get("email") != null ? body.get("email").trim() : "");
+        }
+        if (body.containsKey("department") && body.get("department") != null && !body.get("department").trim().isEmpty()) {
+            user.setDepartment(body.get("department").trim());
+        }
+        if (body.containsKey("section")) {
+            user.setSection(body.get("section") != null ? body.get("section").trim() : "");
+        }
+        if (body.containsKey("imageUrl") && body.get("imageUrl") != null && !body.get("imageUrl").trim().isEmpty()) {
+            user.setImageUrl(body.get("imageUrl").trim());
+        }
+
+        User saved = userRepository.save(user);
+        auditService.logAction(saved.getUsername(), "UPDATE_PROFILE", "User", saved.getId(),
+                "Updated profile (" + saved.getRole() + "): " + saved.getFullName());
+
+        return ResponseEntity.ok(new ApiResponse(true, "Profile updated successfully!", toProfileMap(saved)));
+    }
+
+    private Map<String, Object> toProfileMap(User u) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("username", u.getUsername());
+        m.put("fullName", u.getFullName());
+        m.put("role", u.getRole());
+        m.put("department", u.getDepartment() != null ? u.getDepartment() : "Computer Science");
+        m.put("mobile", u.getMobile() != null ? u.getMobile() : "");
+        m.put("email", resolveUserEmail(u));
+        m.put("section", u.getSection() != null ? u.getSection() : "");
+        m.put("emailVerified", u.isEmailVerified());
+        m.put("imageUrl", u.getImageUrl() != null ? u.getImageUrl() : "");
+        return m;
     }
 
     @GetMapping("/faculty")
