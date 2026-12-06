@@ -8,7 +8,7 @@ const root = path.resolve(import.meta.dirname, '..', '..');
 test('index.html loads academic typography and root mount', () => {
     const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
     assert.match(html, /SmartScheduler-Plus/);
-    assert.match(html, /NALLUDAYKUMAR/);
+    assert.match(html, /NALLA UDAYKUMAR/);
     assert.match(html, /Plus\+Jakarta\+Sans/);
     assert.match(html, /<div id="root"><\/div>/);
 });

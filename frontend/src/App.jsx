@@ -160,7 +160,7 @@ function AppContent() {
                     <div className="navbar-logo">🎓</div>
                     <div>
                         <div className="navbar-title">
-                            SmartScheduler-Plus <span className="edu-pill">NALLUDAYKUMAR</span>
+                            SmartScheduler-Plus <span className="edu-pill">NALLA UDAYKUMAR</span>
                         </div>
                         <div className="navbar-subtitle">{user.department || 'Computer Science'} • Academic Campus Portal</div>
                     </div>
@@ -260,7 +260,7 @@ function AppContent() {
                     <div className="sidebar-campus-card">
                         <div style={{ fontWeight: 700, marginBottom: '3px' }}>🎓 SmartScheduler-Plus</div>
                         <div style={{ color: '#fde68a', fontSize: '11px', fontWeight: 700, marginBottom: '4px' }}>
-                            by NALLUDAYKUMAR
+                            by NALLA UDAYKUMAR
                         </div>
                         <div style={{ color: '#c7d2fe', fontSize: '11px' }}>
                             Zero-clash guard &amp; real-time campus SSE sync enabled.
@@ -285,7 +285,7 @@ function AppContent() {
 
                     <footer className="app-footer no-print">
                         <span><strong>SmartScheduler-Plus</strong> • Academic Timetable &amp; Campus AI Platform</span>
-                        <span>Developed by <strong style={{ color: '#1d4ed8' }}>NALLUDAYKUMAR</strong></span>
+                        <span>Developed by <strong style={{ color: '#1d4ed8' }}>NALLA UDAYKUMAR</strong></span>
                     </footer>
                 </main>
             </div>

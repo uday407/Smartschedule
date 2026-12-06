@@ -154,7 +154,7 @@ export default function LoginView({ onLogin }) {
             {/* Academic Hero Side */}
             <section className="login-hero">
                 <div className="login-hero-content">
-                    <div className="hero-chip">🎓 SmartScheduler-Plus • Crafted by NALLUDAYKUMAR</div>
+                    <div className="hero-chip">🎓 SmartScheduler-Plus • Crafted by NALLA UDAYKUMAR</div>
                     <h1 style={{ fontSize: 'clamp(28px, 4vw, 44px)', lineHeight: 1.12, fontWeight: 700, marginBottom: '16px' }}>
                         SmartScheduler-Plus: Intelligent University Timetable Platform
                     </h1>
@@ -196,7 +196,7 @@ export default function LoginView({ onLogin }) {
                         </div>
                         <h2 style={{ fontSize: '22px', fontWeight: 700 }}>SmartScheduler-Plus</h2>
                         <div style={{ display: 'inline-block', marginTop: '5px', fontSize: '11px', fontWeight: 800, letterSpacing: '0.08em', color: '#fde68a', background: 'rgba(217, 119, 6, 0.2)', border: '1px solid rgba(251, 191, 36, 0.35)', padding: '2px 10px', borderRadius: '99px' }}>
-                            NALLUDAYKUMAR
+                            NALLA UDAYKUMAR
                         </div>
                         <p style={{ color: '#94a3b8', fontSize: '12.5px', marginTop: '4px' }}>
                             {mode === 'login' && 'Sign in to Academic Control Center'}
