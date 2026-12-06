@@ -1063,6 +1063,11 @@ textarea:focus-visible {
     min-width: 0;
     flex: 1;
     gap: 8px;
+    overflow: hidden;
+  }
+  .navbar-brand > div {
+    min-width: 0;
+    overflow: hidden;
   }
   .navbar-logo {
     width: 34px;
@@ -1071,7 +1076,7 @@ textarea:focus-visible {
     border-radius: 9px;
   }
   .navbar-title {
-    font-size: 14.5px;
+    font-size: 13.5px;
     overflow: hidden;
     text-overflow: ellipsis;
   }
