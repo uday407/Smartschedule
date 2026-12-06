@@ -108,8 +108,21 @@ public class EmailService {
         );
     }
 
+    private String resolveBrevoKey() {
+        if (brevoApiKey != null && !brevoApiKey.isBlank()) return brevoApiKey.trim();
+        String envKey = System.getenv("BREVO_API_KEY");
+        return (envKey != null && !envKey.isBlank()) ? envKey.trim() : "";
+    }
+
+    private String resolveResendKey() {
+        if (resendApiKey != null && !resendApiKey.isBlank()) return resendApiKey.trim();
+        String envKey = System.getenv("RESEND_API_KEY");
+        return (envKey != null && !envKey.isBlank()) ? envKey.trim() : "";
+    }
+
     private boolean dispatchViaResend(String recipient, String subject, String content) {
-        if (resendApiKey == null || resendApiKey.isBlank()) return false;
+        String key = resolveResendKey();
+        if (key.isEmpty()) return false;
         try {
             String payload = MAPPER.writeValueAsString(Map.of(
                     "from", resendFrom,
@@ -121,7 +134,7 @@ public class EmailService {
             HttpRequest req = HttpRequest.newBuilder()
                     .uri(URI.create("https://api.resend.com/emails"))
                     .timeout(Duration.ofSeconds(6))
-                    .header("Authorization", "Bearer " + resendApiKey.trim())
+                    .header("Authorization", "Bearer " + key)
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(payload))
                     .build();
@@ -143,9 +156,12 @@ public class EmailService {
     }
 
     private boolean dispatchViaBrevo(String recipient, String subject, String content) {
-        if (brevoApiKey == null || brevoApiKey.isBlank()) return false;
+        String key = resolveBrevoKey();
+        if (key.isEmpty()) return false;
         try {
-            String sender = (fromEmail != null && fromEmail.contains("@")) ? fromEmail.trim() : "noreply@smartscheduler.com";
+            String envSender = System.getenv("SPRING_MAIL_USERNAME");
+            String sender = (envSender != null && envSender.contains("@")) ? envSender.trim()
+                    : ((fromEmail != null && fromEmail.contains("@")) ? fromEmail.trim() : "noreply@smartscheduler.com");
             String payload = MAPPER.writeValueAsString(Map.of(
                     "sender", Map.of("name", "SmartScheduler-Plus", "email", sender),
                     "to", List.of(Map.of("email", recipient)),
@@ -156,7 +172,7 @@ public class EmailService {
             HttpRequest req = HttpRequest.newBuilder()
                     .uri(URI.create("https://api.brevo.com/v3/smtp/email"))
                     .timeout(Duration.ofSeconds(6))
-                    .header("api-key", brevoApiKey.trim())
+                    .header("api-key", key)
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(payload))
                     .build();
@@ -225,12 +241,15 @@ public class EmailService {
 
     public Map<String, Object> getEmailStatus() {
         Map<String, Object> status = new LinkedHashMap<>();
-        boolean httpsConfigured = (resendApiKey != null && !resendApiKey.isBlank()) || (brevoApiKey != null && !brevoApiKey.isBlank());
-        status.put("configured", httpsConfigured || (mailSender != null && fromEmail != null && !fromEmail.isBlank()));
+        boolean httpsConfigured = !resolveResendKey().isEmpty() || !resolveBrevoKey().isEmpty();
+        String envSender = System.getenv("SPRING_MAIL_USERNAME");
+        String effectiveSender = (envSender != null && !envSender.isBlank()) ? envSender.trim() : (fromEmail != null ? fromEmail : "");
+        status.put("configured", httpsConfigured || (mailSender != null && !effectiveSender.isBlank()));
         status.put("httpsProviderActive", httpsConfigured);
+        status.put("brevoActive", !resolveBrevoKey().isEmpty());
         status.put("host", mailHost);
         status.put("port", mailPort);
-        status.put("senderEmail", fromEmail != null ? fromEmail : "");
+        status.put("senderEmail", effectiveSender);
         status.put("totalSentCount", totalSentCount.get());
         status.put("lastStatus", lastStatus);
         status.put("lastRecipient", lastRecipient);
