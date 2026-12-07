@@ -44,6 +44,12 @@ public class BackendIntegrationTest {
         // Unauthenticated requests to protected endpoints are rejected
         mockMvc.perform(get("/api/schedules")).andExpect(status().isForbidden());
 
+        // Invalid login returns clean 401 Unauthorized (not 500)
+        mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"admin\",\"password\":\"wrongpass\"}"))
+                .andExpect(status().isUnauthorized());
+
         // Student login works via BCrypt and enforces privacy + RBAC
         String studentToken = loginAndGetToken("student", "123");
 
