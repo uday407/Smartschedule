@@ -1,11 +1,14 @@
 package com.smartscheduler.controller;
 
 import com.smartscheduler.dto.ApiResponse;
+import com.smartscheduler.entity.Schedule;
 import com.smartscheduler.entity.User;
 import com.smartscheduler.repository.RefreshTokenRepository;
+import com.smartscheduler.repository.ScheduleRepository;
 import com.smartscheduler.repository.UserRepository;
 import com.smartscheduler.service.AuditService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +28,9 @@ public class AdminUserController {
 
     @Autowired
     private RefreshTokenRepository refreshTokenRepository;
+
+    @Autowired
+    private ScheduleRepository scheduleRepository;
 
     @Autowired
     private PasswordEncoder passwordEncoder;
@@ -177,5 +183,42 @@ public class AdminUserController {
                 "Deleted user account: " + target.getUsername());
 
         return ResponseEntity.ok(new ApiResponse(true, "Deleted account '" + target.getUsername() + "'."));
+    }
+
+    @Transactional
+    @CacheEvict(value = {"schedules", "rooms", "analytics"}, allEntries = true)
+    @DeleteMapping("/demo-data")
+    public ResponseEntity<ApiResponse> purgeDemoData(Principal principal) {
+        if (!isPrimaryActor(principal)) {
+            return ResponseEntity.status(403).body(new ApiResponse(false, "Only Primary Admin ('admin') can purge seeded demo data."));
+        }
+        List<String> demoUsernames = List.of(
+                "uday",
+                "student",
+                "n.udaykumar2005@gmail.com",
+                "srikanth.prof@university.edu",
+                "anitha.sharma@university.edu",
+                "rajesh.verma@university.edu"
+        );
+        int removedUsers = 0;
+        for (String uname : demoUsernames) {
+            Optional<User> found = userRepository.findByUsernameIgnoreCase(uname);
+            if (found.isPresent()) {
+                refreshTokenRepository.deleteByUser(found.get());
+                userRepository.delete(found.get());
+                removedUsers++;
+            }
+        }
+        List<Schedule> seededSchedules = scheduleRepository.findAll().stream()
+                .filter(s -> "System Seeder".equalsIgnoreCase(s.getCreatedBy()))
+                .toList();
+        scheduleRepository.deleteAll(seededSchedules);
+
+        auditService.logAction(PRIMARY_ADMIN_USERNAME, "PURGE_DEMO_DATA", "System", null,
+                "Purged " + removedUsers + " demo users and " + seededSchedules.size() + " seeded schedules");
+
+        return ResponseEntity.ok(new ApiResponse(true,
+                "Removed " + removedUsers + " demo account(s) and " + seededSchedules.size() + " sample schedule(s)!",
+                Map.of("removedUsers", removedUsers, "removedSchedules", seededSchedules.size())));
     }
 }

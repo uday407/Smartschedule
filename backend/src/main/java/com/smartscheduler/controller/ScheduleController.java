@@ -87,9 +87,12 @@ public class ScheduleController {
 
     @PostMapping
     public ResponseEntity<ApiResponse> createSchedule(@Valid @RequestBody Schedule schedule,
-                                                       @RequestParam(defaultValue = "admin") String username,
-                                                       @RequestParam(defaultValue = "HOD") String role) {
-        Schedule created = scheduleService.createSchedule(schedule, username, role);
+                                                       Authentication auth) {
+        String actorUsername = (auth != null && auth.isAuthenticated()) ? auth.getName() : "admin";
+        boolean isHod = auth != null && auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_HOD".equals(a.getAuthority()));
+        String actorRole = isHod ? "HOD" : "PROFESSOR";
+        Schedule created = scheduleService.createSchedule(schedule, actorUsername, actorRole);
         return ResponseEntity.ok(new ApiResponse(true, "Schedule submitted successfully! Status: " + created.getStatus(), created));
     }
 

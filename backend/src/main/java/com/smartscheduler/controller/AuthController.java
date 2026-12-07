@@ -147,6 +147,10 @@ public class AuthController {
         }
 
         String canonicalRole = User.normalizeRole(user.getRole());
+        if ("HOD".equals(canonicalRole)) {
+            return ResponseEntity.status(403).body(new ApiResponse(false,
+                    "Admin / HOD accounts cannot be self-registered. Please ask your Primary Admin to provision your Admin account."));
+        }
         user.setRole(canonicalRole);
         user.setSection(User.sanitizeSectionForRole(canonicalRole, user.getSection()));
         if ((user.getEmail() == null || user.getEmail().isBlank()) && cleanUsername.contains("@")) {

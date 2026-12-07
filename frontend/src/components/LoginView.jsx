@@ -4,7 +4,7 @@ import PasswordInput from './PasswordInput';
 
 export default function LoginView({ onLogin }) {
     const [mode, setMode] = useState('login'); // 'login' | 'register' | 'verify' | 'forgot' | 'reset'
-    const [form, setForm] = useState({ username: 'admin', password: 'admin123' });
+    const [form, setForm] = useState({ username: '', password: '' });
     const [regForm, setRegForm] = useState({
         username: '',
         password: '',
@@ -26,11 +26,6 @@ export default function LoginView({ onLogin }) {
     const go = (m) => {
         setMsg({ type: '', text: '' });
         setMode(m);
-    };
-
-    const fillDemo = (username, password) => {
-        setForm({ username, password });
-        setMsg({ type: 'success', text: `Loaded demo credentials for "${username}". Click Sign In.` });
     };
 
     const handleLogin = async (e) => {
@@ -300,23 +295,6 @@ export default function LoginView({ onLogin }) {
                                     Verify OTP
                                 </button>
                             </div>
-
-                            <div style={{ marginTop: '18px', padding: '12px', background: 'rgba(255,255,255,0.04)', borderRadius: '12px', border: '1px solid rgba(255,255,255,0.08)' }}>
-                                <div style={{ fontSize: '11px', fontWeight: 700, color: '#94a3b8', marginBottom: '8px', textTransform: 'uppercase' }}>
-                                    Quick Academic Role Demo
-                                </div>
-                                <div style={{ display: 'flex', gap: '7px', flexWrap: 'wrap' }}>
-                                    <button type="button" className="demo-chip" onClick={() => fillDemo('admin', 'admin123')}>
-                                        🏛️ HOD (admin)
-                                    </button>
-                                    <button type="button" className="demo-chip" onClick={() => fillDemo('uday', '123')}>
-                                        👨‍🏫 Faculty (uday)
-                                    </button>
-                                    <button type="button" className="demo-chip" onClick={() => fillDemo('student', '123')}>
-                                        🎒 Student (student)
-                                    </button>
-                                </div>
-                            </div>
                         </form>
                     )}
 
@@ -374,8 +352,10 @@ export default function LoginView({ onLogin }) {
                                     >
                                         <option value="STUDENT">🎒 Student</option>
                                         <option value="PROFESSOR">👨‍🏫 Professor / Faculty</option>
-                                        <option value="HOD">🏛️ HOD / Admin</option>
                                     </select>
+                                    <div style={{ fontSize: '10.5px', color: '#94a3b8', marginTop: '4px' }}>
+                                        Admin / HOD accounts are provisioned by Primary Admin.
+                                    </div>
                                 </div>
                             </div>
                             <div className="modal-grid-2" style={{ marginBottom: '12px' }}>

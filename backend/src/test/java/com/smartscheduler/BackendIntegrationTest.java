@@ -174,6 +174,12 @@ public class BackendIntegrationTest {
         String adminToken = loginAndGetToken("admin", "admin123");
         String studentToken = loginAndGetToken("student", "123");
 
+        // Public self-registration cannot escalate to HOD / ADMIN
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"rogue.hod\",\"fullName\":\"Rogue User\",\"password\":\"pass123\",\"role\":\"HOD\"}"))
+                .andExpect(status().isForbidden());
+
         // Student cannot access /api/admin/users
         mockMvc.perform(get("/api/admin/users")
                         .header("Authorization", "Bearer " + studentToken))

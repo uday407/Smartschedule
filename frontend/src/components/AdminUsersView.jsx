@@ -103,6 +103,16 @@ export default function AdminUsersView({ user, refreshKey }) {
         }
     };
 
+    const handlePurgeDemo = async () => {
+        try {
+            const res = await api.delete('/api/admin/users/demo-data');
+            showToast(res.data?.message || 'Demo data cleared!', 'success');
+            loadUsers();
+        } catch (err) {
+            showToast(err.response?.data?.message || 'Failed to purge demo data.', 'error');
+        }
+    };
+
     const counts = {
         total: users.length,
         hod: users.filter((u) => u.role === 'HOD').length,
@@ -132,9 +142,16 @@ export default function AdminUsersView({ user, refreshKey }) {
                         Admins &amp; Faculty have governance/teaching scopes without student batch groups.
                     </p>
                 </div>
-                <span className="badge badge-amber" style={{ padding: '6px 12px', fontSize: '12px' }}>
-                    {isPrimaryAdmin ? '👑 Primary Super Admin (All Powers)' : '🏛️ Co-Admin / HOD'}
-                </span>
+                <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                    <span className="badge badge-amber" style={{ padding: '6px 12px', fontSize: '12px' }}>
+                        {isPrimaryAdmin ? '👑 Primary Super Admin (All Powers)' : '🏛️ Co-Admin / HOD'}
+                    </span>
+                    {isPrimaryAdmin && (
+                        <button type="button" className="btn btn-danger" style={{ padding: '6px 12px', fontSize: '12px' }} onClick={handlePurgeDemo}>
+                            🧹 Purge Seeded Demo Data
+                        </button>
+                    )}
+                </div>
             </div>
 
             <div className="stats-grid" style={{ marginBottom: '20px' }}>

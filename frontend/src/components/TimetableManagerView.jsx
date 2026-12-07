@@ -21,8 +21,8 @@ export default function TimetableManagerView({ user, refreshKey }) {
     const [form, setForm] = useState({
         courseCode: '',
         sessionType: 'LECTURE',
-        professorName: user.role !== 'HOD' ? (user.fullName || 'Dr. Uday Kumar') : 'Dr. Uday Kumar',
-        professorEmail: user.username?.includes('@') ? user.username : 'n.udaykumar2005@gmail.com',
+        professorName: user.role !== 'HOD' ? (user.fullName || '') : '',
+        professorEmail: user.email || (user.username?.includes('@') ? user.username : ''),
         subject: '',
         day: 'Monday',
         time: '10:00 AM',

@@ -6,6 +6,7 @@ import com.smartscheduler.entity.User;
 import com.smartscheduler.repository.RoomRepository;
 import com.smartscheduler.repository.ScheduleRepository;
 import com.smartscheduler.repository.UserRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -41,54 +42,86 @@ public class BackendApplication {
         System.setProperty("spring.jpa.properties.hibernate.dialect", dialect);
     }
 
+    @Value("${app.seed-demo-data:false}")
+    private boolean seedDemoData;
+
+    @Value("${app.admin.initial-password:admin123}")
+    private String adminInitialPassword;
+
     @Bean
     public CommandLineRunner initDatabase(UserRepository userRepository,
                                           ScheduleRepository scheduleRepository,
                                           RoomRepository roomRepository,
                                           PasswordEncoder passwordEncoder) {
         return args -> {
-            User admin = userRepository.findByUsername("admin").orElse(new User());
-            admin.setUsername("admin");
-            admin.setPassword(passwordEncoder.encode("admin123"));
-            admin.setFullName("Head of Department (CS)");
-            admin.setRole("HOD");
-            admin.setDepartment("Computer Science");
-            if (admin.getEmail() == null) admin.setEmail("hod.cs@university.edu");
-            if (admin.getMobile() == null) admin.setMobile("+91 90000 00001");
-            admin.setEmailVerified(true);
-            userRepository.save(admin);
+            // Bootstrap Primary Admin only if not already present (never overwrite existing password in production)
+            if (userRepository.findByUsernameIgnoreCase("admin").isEmpty()) {
+                User admin = new User();
+                admin.setUsername("admin");
+                admin.setPassword(passwordEncoder.encode(adminInitialPassword));
+                admin.setFullName("Head of Department (CS)");
+                admin.setRole("HOD");
+                admin.setDepartment("Computer Science");
+                admin.setEmail("hod.cs@university.edu");
+                admin.setMobile("+91 90000 00001");
+                admin.setEmailVerified(true);
+                userRepository.save(admin);
+                System.out.println("✅ Bootstrap: Created initial Primary Admin account ('admin').");
+            }
 
-            User uday = userRepository.findByUsername("uday").orElse(new User());
-            uday.setUsername("uday");
-            uday.setPassword(passwordEncoder.encode("123"));
-            uday.setFullName("Dr. Uday Kumar");
-            uday.setRole("PROFESSOR");
-            uday.setDepartment("Computer Science");
-            if (uday.getEmail() == null) uday.setEmail("n.udaykumar2005@gmail.com");
-            if (uday.getMobile() == null) uday.setMobile("+91 90000 00002");
-            uday.setEmailVerified(true);
-            userRepository.save(uday);
+            if (roomRepository.count() == 0) {
+                roomRepository.saveAll(Arrays.asList(
+                        new Room("Room 101", "CS Building", 60, "LECTURE"),
+                        new Room("Room 102", "CS Building", 60, "LECTURE"),
+                        new Room("Room 201", "IT Building", 75, "LECTURE"),
+                        new Room("Lab A", "CS Building", 35, "LAB"),
+                        new Room("Lab B", "IT Building", 35, "LAB"),
+                        new Room("Auditorium 1", "Main Block", 150, "SEMINAR")
+                ));
+            }
 
-            User student = userRepository.findByUsername("student").orElse(new User());
-            student.setUsername("student");
-            student.setPassword(passwordEncoder.encode("123"));
-            student.setFullName("Aarav Mehta (Group A)");
-            student.setRole("STUDENT");
-            student.setDepartment("Computer Science");
-            if (student.getSection() == null) student.setSection("Group A");
-            if (student.getEmail() == null) student.setEmail("aarav.student@university.edu");
-            if (student.getMobile() == null) student.setMobile("+91 90000 00003");
-            student.setEmailVerified(true);
-            userRepository.save(student);
+            if (!seedDemoData) {
+                System.out.println("🚀 Production Mode: Demo user/schedule seeding disabled.");
+                return;
+            }
 
-            User prof1 = userRepository.findByUsername("n.udaykumar2005@gmail.com").orElse(new User());
-            prof1.setUsername("n.udaykumar2005@gmail.com");
-            prof1.setPassword(passwordEncoder.encode("123"));
-            prof1.setFullName("Dr. Uday Kumar");
-            prof1.setRole("PROFESSOR");
-            prof1.setDepartment("Computer Science");
-            prof1.setEmailVerified(true);
-            userRepository.save(prof1);
+            if (userRepository.findByUsername("uday").isEmpty()) {
+                User uday = new User();
+                uday.setUsername("uday");
+                uday.setPassword(passwordEncoder.encode("123"));
+                uday.setFullName("Dr. Uday Kumar");
+                uday.setRole("PROFESSOR");
+                uday.setDepartment("Computer Science");
+                uday.setEmail("n.udaykumar2005@gmail.com");
+                uday.setMobile("+91 90000 00002");
+                uday.setEmailVerified(true);
+                userRepository.save(uday);
+            }
+
+            if (userRepository.findByUsername("student").isEmpty()) {
+                User student = new User();
+                student.setUsername("student");
+                student.setPassword(passwordEncoder.encode("123"));
+                student.setFullName("Aarav Mehta (Group A)");
+                student.setRole("STUDENT");
+                student.setDepartment("Computer Science");
+                student.setSection("Group A");
+                student.setEmail("aarav.student@university.edu");
+                student.setMobile("+91 90000 00003");
+                student.setEmailVerified(true);
+                userRepository.save(student);
+            }
+
+            if (userRepository.findByUsername("n.udaykumar2005@gmail.com").isEmpty()) {
+                User prof1 = new User();
+                prof1.setUsername("n.udaykumar2005@gmail.com");
+                prof1.setPassword(passwordEncoder.encode("123"));
+                prof1.setFullName("Dr. Uday Kumar");
+                prof1.setRole("PROFESSOR");
+                prof1.setDepartment("Computer Science");
+                prof1.setEmailVerified(true);
+                userRepository.save(prof1);
+            }
 
             if (!userRepository.existsByUsername("srikanth.prof@university.edu")) {
                 User prof2 = new User();
@@ -123,22 +156,7 @@ public class BackendApplication {
                 userRepository.save(prof4);
             }
 
-            if (roomRepository.count() == 0) {
-                roomRepository.saveAll(Arrays.asList(
-                        new Room("Room 101", "CS Building", 60, "LECTURE"),
-                        new Room("Room 102", "CS Building", 60, "LECTURE"),
-                        new Room("Room 201", "IT Building", 75, "LECTURE"),
-                        new Room("Lab A", "CS Building", 35, "LAB"),
-                        new Room("Lab B", "IT Building", 35, "LAB"),
-                        new Room("Auditorium 1", "Main Block", 150, "SEMINAR")
-                ));
-            }
-
-            System.out.println("✅ Auto Setup: Seeded accounts (admin/admin123, uday/123, student/123) and campus rooms!");
-
-            if (scheduleRepository.count() <= 6) {
-                scheduleRepository.deleteAll();
-
+            if (scheduleRepository.count() == 0) {
                 createSchedule(scheduleRepository, "Dr. Uday Kumar", "n.udaykumar2005@gmail.com", "CS301", "LECTURE", "Data Structures & Algorithms", "Monday", "09:00 AM", "Group A", "Room 101", "PUBLISHED");
                 createSchedule(scheduleRepository, "Dr. Uday Kumar", "n.udaykumar2005@gmail.com", "CS302", "LAB", "Database Management Lab", "Tuesday", "10:00 AM", "Group B", "Lab A", "PUBLISHED");
                 createSchedule(scheduleRepository, "Prof. Srikanth", "srikanth.prof@university.edu", "CS303", "LECTURE", "Operating Systems", "Wednesday", "11:00 AM", "Group A", "Room 102", "PUBLISHED");
@@ -150,7 +168,7 @@ public class BackendApplication {
                 createSchedule(scheduleRepository, "Dr. Uday Kumar", "n.udaykumar2005@gmail.com", "AI499", "SEMINAR", "Artificial Intelligence Capstone", "Friday", "03:00 PM", "Group A", "Room 201", "PENDING_APPROVAL");
                 createSchedule(scheduleRepository, "Prof. Srikanth", "srikanth.prof@university.edu", "CS310", "LAB", "Distributed Systems Lab", "Friday", "09:00 AM", "Group B", "Lab B", "PENDING_APPROVAL");
 
-                System.out.println("✅ Auto Setup: Seeded rich academic timetable dataset (10 class schedules)!");
+                System.out.println("✅ Auto Setup: Seeded demo academic timetable dataset (10 class schedules).");
             }
         };
     }

@@ -21,7 +21,7 @@ export default function SecurityView({ user, onUserUpdate }) {
 
     // Email diagnostics (HOD)
     const [emailStatus, setEmailStatus] = useState(null);
-    const [testRecipient, setTestRecipient] = useState('udaykumar042005@gmail.com');
+    const [testRecipient, setTestRecipient] = useState(user.email || '');
     const [emailTesting, setEmailTesting] = useState(false);
 
     // Backup & Restore (HOD)

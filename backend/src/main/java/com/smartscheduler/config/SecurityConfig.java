@@ -62,8 +62,7 @@ public class SecurityConfig {
                 "https://*.vercel.app",
                 "https://*.onrender.com",
                 "http://localhost:*",
-                "http://127.0.0.1:*",
-                "*"
+                "http://127.0.0.1:*"
         ));
         configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         configuration.setAllowedHeaders(List.of("*"));
