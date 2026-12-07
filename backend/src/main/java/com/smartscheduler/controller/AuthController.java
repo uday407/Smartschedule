@@ -92,9 +92,7 @@ public class AuthController {
     }
 
     private String resolveUserEmail(User user) {
-        if (user.getEmail() != null && !user.getEmail().isBlank()) return user.getEmail();
-        if (user.getUsername() != null && user.getUsername().contains("@")) return user.getUsername();
-        return "";
+        return user.resolveContactEmail();
     }
 
     private String resolveOtpRecipient(User user) {
@@ -148,9 +146,9 @@ public class AuthController {
             }
         }
 
-        if (user.getRole() == null || user.getRole().isEmpty()) {
-            user.setRole("PROFESSOR");
-        }
+        String canonicalRole = User.normalizeRole(user.getRole());
+        user.setRole(canonicalRole);
+        user.setSection(User.sanitizeSectionForRole(canonicalRole, user.getSection()));
         if ((user.getEmail() == null || user.getEmail().isBlank()) && cleanUsername.contains("@")) {
             user.setEmail(cleanUsername);
         }
@@ -366,7 +364,7 @@ public class AuthController {
             user.setDepartment(body.get("department").trim());
         }
         if (body.containsKey("section")) {
-            user.setSection(body.get("section") != null ? body.get("section").trim() : "");
+            user.setSection(User.sanitizeSectionForRole(user.getRole(), body.get("section")));
         }
         if (body.containsKey("imageUrl") && body.get("imageUrl") != null && !body.get("imageUrl").trim().isEmpty()) {
             user.setImageUrl(body.get("imageUrl").trim());

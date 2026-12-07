@@ -99,6 +99,7 @@ public class SecurityConfig {
                     "/actuator/info"
                 ).permitAll()
                 // Strict RBAC for HOD / Admin operations
+                .requestMatchers("/api/admin/**").hasRole("HOD")
                 .requestMatchers("/api/audit-logs", "/api/backup/**").hasRole("HOD")
                 .requestMatchers("/api/ai/generate-timetable").hasRole("HOD")
                 .requestMatchers(HttpMethod.PUT, "/api/schedules/*/approval").hasRole("HOD")

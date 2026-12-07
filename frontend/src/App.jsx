@@ -9,6 +9,7 @@ import AIGeneratorView from './components/AIGeneratorView';
 import RoomsView from './components/RoomsView';
 import AuditLogView from './components/AuditLogView';
 import SecurityView from './components/SecurityView';
+import AdminUsersView from './components/AdminUsersView';
 
 function AppContent() {
     const { showToast } = useToast();
@@ -263,6 +264,7 @@ function AppContent() {
                         />
                     )}
                     {user.role === 'HOD' && <NavBtn icon="📜" label="Audit Trail" active={view === 'audit'} onClick={() => navigate('audit')} badge="HOD" />}
+                    {user.role === 'HOD' && <NavBtn icon="👑" label="Admin & Users" active={view === 'adminUsers'} onClick={() => navigate('adminUsers')} badge="ALL" badgeCls="ai" />}
 
                     <div className="sidebar-section-label">Account</div>
                     <NavBtn icon="👤" label="My Profile & Security" active={view === 'password'} onClick={() => navigate('password')} />
@@ -291,6 +293,7 @@ function AppContent() {
                     {view === 'ai' && <AIGeneratorView user={user} refreshKey={refreshKey} />}
                     {view === 'rooms' && <RoomsView user={user} refreshKey={refreshKey} />}
                     {view === 'audit' && user.role === 'HOD' && <AuditLogView refreshKey={refreshKey} />}
+                    {view === 'adminUsers' && user.role === 'HOD' && <AdminUsersView user={user} refreshKey={refreshKey} />}
                     {view === 'password' && <SecurityView user={user} onUserUpdate={handleUserUpdate} />}
 
                     <footer className="app-footer no-print">

@@ -92,4 +92,25 @@ public class User {
 
     public java.time.LocalDateTime getVerificationCodeExpiry() { return verificationCodeExpiry; }
     public void setVerificationCodeExpiry(java.time.LocalDateTime verificationCodeExpiry) { this.verificationCodeExpiry = verificationCodeExpiry; }
+
+    /** Canonicalizes role inputs ('ADMIN'/'SUPER_ADMIN' -> 'HOD', 'STUDENT', default 'PROFESSOR'). */
+    public static String normalizeRole(String rawRole) {
+        String r = rawRole != null ? rawRole.trim().toUpperCase() : "";
+        if ("ADMIN".equals(r) || "SUPER_ADMIN".equals(r) || "HOD".equals(r)) return "HOD";
+        if ("STUDENT".equals(r)) return "STUDENT";
+        return "PROFESSOR";
+    }
+
+    /** Student groups/sections apply only to STUDENT accounts; HOD and PROFESSOR carry no student group. */
+    public static String sanitizeSectionForRole(String role, String section) {
+        if (!"STUDENT".equalsIgnoreCase(role)) return null;
+        return (section != null && !section.trim().isEmpty()) ? section.trim() : "Group A";
+    }
+
+    /** Resolves effective contact email from explicit email field or email-formatted username. */
+    public String resolveContactEmail() {
+        if (this.email != null && !this.email.isBlank()) return this.email;
+        if (this.username != null && this.username.contains("@")) return this.username;
+        return "";
+    }
 }

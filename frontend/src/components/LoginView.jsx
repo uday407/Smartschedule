@@ -11,7 +11,7 @@ export default function LoginView({ onLogin }) {
         fullName: '',
         department: 'Computer Science',
         mobile: '',
-        section: 'Group A',
+        section: '',
         role: 'PROFESSOR',
     });
     const [verifyForm, setVerifyForm] = useState({ username: '', code: '' });
@@ -58,7 +58,12 @@ export default function LoginView({ onLogin }) {
         setLoading(true);
         try {
             const cleanUser = regForm.username.trim();
-            const res = await api.post('/api/auth/register', { ...regForm, username: cleanUser });
+            const payload = {
+                ...regForm,
+                username: cleanUser,
+                section: regForm.role === 'STUDENT' ? regForm.section : '',
+            };
+            const res = await api.post('/api/auth/register', payload);
             const fallbackOtp = res.data?.data?.fallbackOtp || '';
             setMsg({ type: 'success', text: res.data.message || 'Registration successful!' });
             setVerifyForm({ username: cleanUser, code: fallbackOtp });
@@ -358,11 +363,18 @@ export default function LoginView({ onLogin }) {
                                     <select
                                         className="login-input"
                                         value={regForm.role}
-                                        onChange={(e) => setRegForm({ ...regForm, role: e.target.value })}
+                                        onChange={(e) => {
+                                            const nextRole = e.target.value;
+                                            setRegForm({
+                                                ...regForm,
+                                                role: nextRole,
+                                                section: nextRole === 'STUDENT' ? (regForm.section || 'Group A') : '',
+                                            });
+                                        }}
                                     >
-                                        <option value="PROFESSOR">Professor / Faculty</option>
-                                        <option value="STUDENT">Student</option>
-                                        <option value="HOD">HOD / Dean</option>
+                                        <option value="STUDENT">🎒 Student</option>
+                                        <option value="PROFESSOR">👨‍🏫 Professor / Faculty</option>
+                                        <option value="HOD">🏛️ HOD / Admin</option>
                                     </select>
                                 </div>
                             </div>
@@ -377,18 +389,38 @@ export default function LoginView({ onLogin }) {
                                         onChange={(e) => setRegForm({ ...regForm, mobile: e.target.value })}
                                     />
                                 </div>
-                                <div>
-                                    <label style={lblStyle}>SECTION / BATCH</label>
-                                    <select
-                                        className="login-input"
-                                        value={regForm.section}
-                                        onChange={(e) => setRegForm({ ...regForm, section: e.target.value })}
-                                    >
-                                        <option value="Group A">Group A</option>
-                                        <option value="Group B">Group B</option>
-                                        <option value="Group C">Group C</option>
-                                    </select>
-                                </div>
+                                {regForm.role === 'STUDENT' ? (
+                                    <div>
+                                        <label style={lblStyle}>SECTION / BATCH (STUDENT GROUP)</label>
+                                        <select
+                                            className="login-input"
+                                            value={regForm.section || 'Group A'}
+                                            onChange={(e) => setRegForm({ ...regForm, section: e.target.value })}
+                                        >
+                                            <option value="Group A">Group A</option>
+                                            <option value="Group B">Group B</option>
+                                            <option value="Group C">Group C</option>
+                                        </select>
+                                    </div>
+                                ) : (
+                                    <div>
+                                        <label style={lblStyle}>ACCESS SCOPE</label>
+                                        <div
+                                            className="login-input"
+                                            style={{
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                fontSize: '12px',
+                                                color: regForm.role === 'HOD' ? '#fde68a' : '#bae6fd',
+                                                background: regForm.role === 'HOD' ? 'rgba(217, 119, 6, 0.16)' : 'rgba(37, 99, 235, 0.16)',
+                                            }}
+                                        >
+                                            {regForm.role === 'HOD'
+                                                ? '🏛️ Admin Governance (No Student Group)'
+                                                : '👨‍🏫 Faculty Portal (No Student Group)'}
+                                        </div>
+                                    </div>
+                                )}
                             </div>
                             <div style={{ marginBottom: '16px' }}>
                                 <label style={lblStyle}>PASSWORD</label>

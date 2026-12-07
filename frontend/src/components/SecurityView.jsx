@@ -256,20 +256,40 @@ export default function SecurityView({ user, onUserUpdate }) {
                                     <option value="Data Science">Data Science</option>
                                 </select>
                             </div>
-                            <div>
-                                <label className="input-label" htmlFor="prof-section">Section / Batch</label>
-                                <select
-                                    id="prof-section"
-                                    className="input-base"
-                                    value={profile.section}
-                                    onChange={(e) => setProfile({ ...profile, section: e.target.value })}
-                                >
-                                    <option value="">All / Faculty</option>
-                                    <option value="Group A">Group A</option>
-                                    <option value="Group B">Group B</option>
-                                    <option value="Group C">Group C</option>
-                                </select>
-                            </div>
+                            {user.role === 'STUDENT' ? (
+                                <div>
+                                    <label className="input-label" htmlFor="prof-section">Section / Batch (Group)</label>
+                                    <select
+                                        id="prof-section"
+                                        className="input-base"
+                                        value={profile.section || 'Group A'}
+                                        onChange={(e) => setProfile({ ...profile, section: e.target.value })}
+                                    >
+                                        <option value="Group A">Group A</option>
+                                        <option value="Group B">Group B</option>
+                                        <option value="Group C">Group C</option>
+                                    </select>
+                                </div>
+                            ) : (
+                                <div>
+                                    <label className="input-label">Governance Scope</label>
+                                    <div
+                                        className="input-base"
+                                        style={{
+                                            background: user.role === 'HOD' ? '#fffbeb' : '#eff6ff',
+                                            color: user.role === 'HOD' ? '#92400e' : '#1e40af',
+                                            fontWeight: 600,
+                                            fontSize: '12.5px',
+                                        }}
+                                    >
+                                        {user.role === 'HOD'
+                                            ? (user.username?.toLowerCase() === 'admin'
+                                                ? '👑 Primary Super Admin (All Powers • No Group)'
+                                                : '🏛️ HOD / Admin Governance (No Student Group)')
+                                            : '👨‍🏫 Faculty Teaching Access (No Student Group)'}
+                                    </div>
+                                </div>
+                            )}
                         </div>
 
                         <button type="submit" disabled={savingProfile} className="btn btn-emerald" style={{ width: '100%' }}>

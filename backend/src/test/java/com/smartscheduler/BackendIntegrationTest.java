@@ -168,4 +168,47 @@ public class BackendIntegrationTest {
                     .andExpect(jsonPath("$.success", is(true)));
         }
     }
+
+    @Test
+    public void testAdminGovernanceAndRoleSpecificGroups() throws Exception {
+        String adminToken = loginAndGetToken("admin", "admin123");
+        String studentToken = loginAndGetToken("student", "123");
+
+        // Student cannot access /api/admin/users
+        mockMvc.perform(get("/api/admin/users")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isForbidden());
+
+        // Primary Admin lists all users
+        mockMvc.perform(get("/api/admin/users")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].username", is("admin")))
+                .andExpect(jsonPath("$[0].isPrimaryAdmin", is(true)));
+
+        // Creating a new HOD / Admin strips any student group/section
+        mockMvc.perform(post("/api/admin/users")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"username\":\"subadmin\",\"fullName\":\"Dean Co-Admin\",\"password\":\"pass123\",\"role\":\"ADMIN\",\"department\":\"Computer Science\",\"section\":\"Group A\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success", is(true)))
+                .andExpect(jsonPath("$.data.role", is("HOD")))
+                .andExpect(jsonPath("$.data.section").doesNotExist())
+                .andExpect(jsonPath("$.data.isPrimaryAdmin", is(false)));
+
+        // Newly created secondary admin cannot delete Primary Admin ('admin')
+        String subAdminToken = loginAndGetToken("subadmin", "pass123");
+        Long primaryId = userRepository.findByUsernameIgnoreCase("admin").orElseThrow().getId();
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/admin/users/" + primaryId)
+                        .header("Authorization", "Bearer " + subAdminToken))
+                .andExpect(status().isForbidden());
+
+        // Primary Admin can clean up the test secondary admin
+        Long subId = userRepository.findByUsernameIgnoreCase("subadmin").orElseThrow().getId();
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/admin/users/" + subId)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success", is(true)));
+    }
 }
