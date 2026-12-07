@@ -1490,8 +1490,8 @@ textarea:focus-visible {
     padding: 14px 12px 84px;
     overflow-x: hidden;
   }
-  .navbar-subtitle, .edu-pill, .navbar-api-link, .navbar-user-info, .live-pill-text { display: none; }
-  .live-pill { padding: 5px 8px; }
+  .navbar-subtitle, .edu-pill, .navbar-api-link, .navbar-user-info, .live-pill-text, .kbd-hint { display: none; }
+  .live-pill, .theme-toggle-btn, .search-trigger-btn { padding: 5px 8px; }
   .notif-dropdown {
     position: fixed;
     top: 64px;

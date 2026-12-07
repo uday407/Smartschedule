@@ -410,7 +410,7 @@ function StatCard({ title, value, subtitle, color, bg, icon }) {
                 <span style={{ color: '#64748b', fontWeight: 800, fontSize: '10.5px', letterSpacing: '0.06em' }}>{title}</span>
                 <div className="stat-icon-box" style={{ background: bg }}>{icon}</div>
             </div>
-            <div style={{ fontSize: 'clamp(24px, 3vw, 32px)', fontWeight: 800, color: '#0f172a', margin: '8px 0 3px' }}>{value}</div>
+            <div style={{ fontSize: 'clamp(24px, 3vw, 32px)', fontWeight: 800, color: 'var(--ink-primary)', margin: '8px 0 3px' }}>{value}</div>
             <div style={{ color: '#64748b', fontSize: '11.5px', fontWeight: 500 }}>{subtitle}</div>
         </div>
     );
