@@ -18,9 +18,16 @@ export default function LoginView({ onLogin }) {
     const [resetForm, setResetForm] = useState({ username: '', code: '', newPassword: '', confirmPassword: '' });
     const [msg, setMsg] = useState({ type: '', text: '' });
     const [loading, setLoading] = useState(false);
+    const [campusConfig, setCampusConfig] = useState({
+        departments: ['Computer Science', 'Artificial Intelligence', 'Information Technology', 'Data Science'],
+        groups: ['Group A', 'Group B', 'Group C'],
+    });
 
     useEffect(() => {
         api.get('/api/heartbeat', { timeout: 25000 }).catch(() => {});
+        api.get('/api/campus-config').then((r) => {
+            if (r.data?.departments && r.data?.groups) setCampusConfig(r.data);
+        }).catch(() => {});
     }, []);
 
     const go = (m) => {
@@ -330,10 +337,7 @@ export default function LoginView({ onLogin }) {
                                         value={regForm.department}
                                         onChange={(e) => setRegForm({ ...regForm, department: e.target.value })}
                                     >
-                                        <option value="Computer Science">Computer Science</option>
-                                        <option value="Artificial Intelligence">Artificial Intelligence</option>
-                                        <option value="Information Technology">Information Technology</option>
-                                        <option value="Data Science">Data Science</option>
+                                        {campusConfig.departments.map((d) => <option key={d} value={d}>{d}</option>)}
                                     </select>
                                 </div>
                                 <div>
@@ -374,12 +378,10 @@ export default function LoginView({ onLogin }) {
                                         <label style={lblStyle}>SECTION / BATCH (STUDENT GROUP)</label>
                                         <select
                                             className="login-input"
-                                            value={regForm.section || 'Group A'}
+                                            value={regForm.section || campusConfig.groups[0] || 'Group A'}
                                             onChange={(e) => setRegForm({ ...regForm, section: e.target.value })}
                                         >
-                                            <option value="Group A">Group A</option>
-                                            <option value="Group B">Group B</option>
-                                            <option value="Group C">Group C</option>
+                                            {campusConfig.groups.map((g) => <option key={g} value={g}>{g}</option>)}
                                         </select>
                                     </div>
                                 ) : (

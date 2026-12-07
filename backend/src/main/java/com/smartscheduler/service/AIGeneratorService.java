@@ -550,11 +550,61 @@ public class AIGeneratorService {
         res.put("highlights", highlights);
         res.put("suggestedPrompts", Arrays.asList(
                 "Which rooms are free on Monday at 10:00 AM?",
-                "Show Dr. Uday Kumar's weekly schedule",
+                "Show faculty weekly schedule",
                 "Recommend a makeup class for Group A",
                 "Summarize department timetable health",
                 "Show pending approval requests"
         ));
         return res;
+    }
+
+    /** Recommends clash-free faculty substitutes available on the specified day and time slot. */
+    public Map<String, Object> suggestSubstituteFaculty(String day, String time, String absentProfessor) {
+        String targetDay = (day != null && !day.isBlank()) ? day.trim() : "Monday";
+        String targetTime = (time != null && !time.isBlank()) ? time.trim() : "10:00 AM";
+        String absent = absentProfessor != null ? absentProfessor.trim() : "";
+
+        List<Schedule> active = scheduleRepository.findAll().stream()
+                .filter(s -> !"REJECTED".equalsIgnoreCase(s.getStatus()))
+                .toList();
+
+        Set<String> busyAtSlot = new HashSet<>();
+        Map<String, Long> dayLoad = new HashMap<>();
+        for (Schedule s : active) {
+            if (targetDay.equalsIgnoreCase(s.getDay())) {
+                if (s.getProfessorName() != null) {
+                    dayLoad.merge(s.getProfessorName().trim().toLowerCase(), 1L, Long::sum);
+                }
+                if (targetTime.equalsIgnoreCase(s.getTime()) && s.getProfessorName() != null) {
+                    busyAtSlot.add(s.getProfessorName().trim().toLowerCase());
+                }
+            }
+        }
+
+        List<User> facultyUsers = userRepository != null ? userRepository.findByRole("PROFESSOR") : Collections.emptyList();
+        List<Map<String, Object>> candidates = new ArrayList<>();
+        for (User u : facultyUsers) {
+            String fullName = u.getFullName() != null ? u.getFullName().trim() : "";
+            if (fullName.isEmpty() || (!absent.isEmpty() && fullName.equalsIgnoreCase(absent))) continue;
+            if (busyAtSlot.contains(fullName.toLowerCase())) continue;
+
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("id", u.getId());
+            item.put("username", u.getUsername());
+            item.put("fullName", fullName);
+            item.put("email", u.resolveContactEmail());
+            item.put("department", u.getDepartment() != null ? u.getDepartment() : "Computer Science");
+            item.put("dayLoad", dayLoad.getOrDefault(fullName.toLowerCase(), 0L));
+            candidates.add(item);
+        }
+
+        candidates.sort(Comparator.comparingLong(c -> ((Number) c.get("dayLoad")).longValue()));
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("day", targetDay);
+        result.put("time", targetTime);
+        result.put("absentProfessor", absent);
+        result.put("availableSubstitutes", candidates);
+        return result;
     }
 }

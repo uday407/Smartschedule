@@ -3,26 +3,47 @@ import api from '../services/api';
 import { useToast } from './ToastContext';
 import PasswordInput from './PasswordInput';
 
-export default function AdminUsersView({ user, refreshKey }) {
+export default function AdminUsersView({ user, refreshKey, campusConfig, onCampusConfigUpdated }) {
     const { showToast } = useToast();
+    const departmentsList = campusConfig?.departments?.length
+        ? campusConfig.departments
+        : ['Computer Science', 'Artificial Intelligence', 'Information Technology', 'Data Science'];
+    const groupsList = campusConfig?.groups?.length ? campusConfig.groups : ['Group A', 'Group B', 'Group C'];
+
     const [users, setUsers] = useState([]);
     const [loading, setLoading] = useState(true);
     const [roleFilter, setRoleFilter] = useState('ALL');
     const [search, setSearch] = useState('');
+    const [newDept, setNewDept] = useState('');
+    const [newGroup, setNewGroup] = useState('');
+    const [savingConfig, setSavingConfig] = useState(false);
 
     const [form, setForm] = useState({
         username: '',
         fullName: '',
         email: '',
         mobile: '',
-        department: 'Computer Science',
+        department: departmentsList[0] || 'Computer Science',
         role: 'STUDENT',
-        section: 'Group A',
+        section: groupsList[0] || 'Group A',
         password: '',
     });
     const [creating, setCreating] = useState(false);
 
     const isPrimaryAdmin = (user?.username || '').toLowerCase() === 'admin';
+
+    const saveCampusConfig = async (nextDepts, nextGroups) => {
+        setSavingConfig(true);
+        try {
+            const res = await api.put('/api/campus-config', { departments: nextDepts, groups: nextGroups });
+            showToast(res.data?.message || 'Campus settings updated!', 'success');
+            onCampusConfigUpdated?.();
+        } catch (err) {
+            showToast(err.response?.data?.message || 'Failed to update campus settings.', 'error');
+        } finally {
+            setSavingConfig(false);
+        }
+    };
 
     const loadUsers = useCallback(async () => {
         setLoading(true);
@@ -256,10 +277,7 @@ export default function AdminUsersView({ user, refreshKey }) {
                                     value={form.department}
                                     onChange={(e) => setForm({ ...form, department: e.target.value })}
                                 >
-                                    <option value="Computer Science">Computer Science</option>
-                                    <option value="Artificial Intelligence">Artificial Intelligence</option>
-                                    <option value="Information Technology">Information Technology</option>
-                                    <option value="Data Science">Data Science</option>
+                                    {departmentsList.map((d) => <option key={d} value={d}>{d}</option>)}
                                 </select>
                             </div>
                             {form.role === 'STUDENT' ? (
@@ -267,12 +285,10 @@ export default function AdminUsersView({ user, refreshKey }) {
                                     <label className="input-label">Student Group / Section</label>
                                     <select
                                         className="input-base"
-                                        value={form.section || 'Group A'}
+                                        value={form.section || groupsList[0] || 'Group A'}
                                         onChange={(e) => setForm({ ...form, section: e.target.value })}
                                     >
-                                        <option value="Group A">Group A</option>
-                                        <option value="Group B">Group B</option>
-                                        <option value="Group C">Group C</option>
+                                        {groupsList.map((g) => <option key={g} value={g}>{g}</option>)}
                                     </select>
                                 </div>
                             ) : (
@@ -408,6 +424,104 @@ export default function AdminUsersView({ user, refreshKey }) {
                             })}
                         </div>
                     )}
+                </div>
+            </div>
+
+            {/* Dynamic Campus Departments & Student Groups Manager */}
+            <div className="card-surface" style={{ marginTop: '20px' }}>
+                <h3 style={{ marginBottom: '6px' }}>🏢 Dynamic Academic Departments &amp; Student Groups</h3>
+                <p style={{ fontSize: '12.5px', color: '#64748b', marginBottom: '14px' }}>
+                    Add or remove academic departments and student sections. Updates sync immediately across Registration, Profiles, and Timetables.
+                </p>
+
+                <div className="chart-grid" style={{ marginBottom: 0 }}>
+                    <div>
+                        <label className="input-label">Academic Departments ({departmentsList.length})</label>
+                        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '10px' }}>
+                            {departmentsList.map((d) => (
+                                <span key={d} className="badge badge-blue" style={{ padding: '5px 10px', fontSize: '12px' }}>
+                                    {d}
+                                    {departmentsList.length > 1 && (
+                                        <button
+                                            type="button"
+                                            disabled={savingConfig}
+                                            onClick={() => saveCampusConfig(departmentsList.filter((x) => x !== d), groupsList)}
+                                            style={{ background: 'none', border: 'none', color: 'inherit', marginLeft: '6px', cursor: 'pointer', fontWeight: 800 }}
+                                            aria-label={`Remove ${d}`}
+                                        >
+                                            ×
+                                        </button>
+                                    )}
+                                </span>
+                            ))}
+                        </div>
+                        <div style={{ display: 'flex', gap: '8px' }}>
+                            <input
+                                className="input-base"
+                                placeholder="e.g. Electronics & Comm (ECE)"
+                                value={newDept}
+                                onChange={(e) => setNewDept(e.target.value)}
+                            />
+                            <button
+                                type="button"
+                                disabled={savingConfig || !newDept.trim()}
+                                className="btn btn-primary"
+                                onClick={() => {
+                                    const val = newDept.trim();
+                                    if (val && !departmentsList.includes(val)) {
+                                        saveCampusConfig([...departmentsList, val], groupsList);
+                                        setNewDept('');
+                                    }
+                                }}
+                            >
+                                Add Dept
+                            </button>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label className="input-label">Student Groups / Sections ({groupsList.length})</label>
+                        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '10px' }}>
+                            {groupsList.map((g) => (
+                                <span key={g} className="badge badge-green" style={{ padding: '5px 10px', fontSize: '12px' }}>
+                                    {g}
+                                    {groupsList.length > 1 && (
+                                        <button
+                                            type="button"
+                                            disabled={savingConfig}
+                                            onClick={() => saveCampusConfig(departmentsList, groupsList.filter((x) => x !== g))}
+                                            style={{ background: 'none', border: 'none', color: 'inherit', marginLeft: '6px', cursor: 'pointer', fontWeight: 800 }}
+                                            aria-label={`Remove ${g}`}
+                                        >
+                                            ×
+                                        </button>
+                                    )}
+                                </span>
+                            ))}
+                        </div>
+                        <div style={{ display: 'flex', gap: '8px' }}>
+                            <input
+                                className="input-base"
+                                placeholder="e.g. Group D"
+                                value={newGroup}
+                                onChange={(e) => setNewGroup(e.target.value)}
+                            />
+                            <button
+                                type="button"
+                                disabled={savingConfig || !newGroup.trim()}
+                                className="btn btn-emerald"
+                                onClick={() => {
+                                    const val = newGroup.trim();
+                                    if (val && !groupsList.includes(val)) {
+                                        saveCampusConfig(departmentsList, [...groupsList, val]);
+                                        setNewGroup('');
+                                    }
+                                }}
+                            >
+                                Add Group
+                            </button>
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>

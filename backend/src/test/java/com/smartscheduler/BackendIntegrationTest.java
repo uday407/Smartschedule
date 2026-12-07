@@ -216,5 +216,31 @@ public class BackendIntegrationTest {
                         .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success", is(true)));
+
+        // Campus config GET is public, PUT requires HOD
+        mockMvc.perform(get("/api/campus-config"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.departments", not(empty())))
+                .andExpect(jsonPath("$.groups", not(empty())));
+
+        mockMvc.perform(put("/api/campus-config")
+                        .header("Authorization", "Bearer " + studentToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"departments\":[\"Computer Science\",\"ECE\"],\"groups\":[\"Group A\",\"Group D\"]}"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(put("/api/campus-config")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"departments\":[\"Computer Science\",\"Electronics\"],\"groups\":[\"Group A\",\"Group B\",\"Group D\"]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.departments", hasItem("Electronics")))
+                .andExpect(jsonPath("$.data.groups", hasItem("Group D")));
+
+        // Faculty Substitute recommendation returns clash-free faculty list
+        mockMvc.perform(get("/api/ai/suggest-substitute?day=Monday&time=09:00%20AM&absentProfessor=Dr.%20Uday%20Kumar")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.availableSubstitutes", not(empty())));
     }
 }

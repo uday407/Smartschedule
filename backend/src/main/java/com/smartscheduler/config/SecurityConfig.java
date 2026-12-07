@@ -97,7 +97,9 @@ public class SecurityConfig {
                     "/actuator/health",
                     "/actuator/info"
                 ).permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/campus-config").permitAll()
                 // Strict RBAC for HOD / Admin operations
+                .requestMatchers(HttpMethod.PUT, "/api/campus-config").hasRole("HOD")
                 .requestMatchers("/api/admin/**").hasRole("HOD")
                 .requestMatchers("/api/audit-logs", "/api/backup/**").hasRole("HOD")
                 .requestMatchers("/api/ai/generate-timetable").hasRole("HOD")
@@ -109,7 +111,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.PATCH, "/api/rooms/**").hasRole("HOD")
                 .requestMatchers(HttpMethod.DELETE, "/api/rooms/**").hasRole("HOD")
                 .requestMatchers("/api/email/**", "/api/test-email").hasRole("HOD")
-                // Only HOD & PROFESSOR can create/check schedules
+                // Only HOD & PROFESSOR can create/check schedules & substitute suggestions
+                .requestMatchers("/api/ai/suggest-substitute").hasAnyRole("HOD", "PROFESSOR")
                 .requestMatchers(HttpMethod.POST, "/api/schedules", "/api/schedules/check-conflicts").hasAnyRole("HOD", "PROFESSOR")
                 .anyRequest().authenticated()
             );

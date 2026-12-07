@@ -79,6 +79,14 @@ public class AuditController {
         return ResponseEntity.ok(aiGeneratorService.getHealthInsights());
     }
 
+    @GetMapping("/api/ai/suggest-substitute")
+    public ResponseEntity<Map<String, Object>> suggestSubstitute(
+            @RequestParam String day,
+            @RequestParam String time,
+            @RequestParam(required = false, defaultValue = "") String absentProfessor) {
+        return ResponseEntity.ok(aiGeneratorService.suggestSubstituteFaculty(day, time, absentProfessor));
+    }
+
     @PostMapping("/api/ai/assistant")
     public ResponseEntity<Map<String, Object>> askAssistant(@RequestBody Map<String, String> body, Principal principal) {
         String query = body != null ? body.getOrDefault("query", "") : "";

@@ -5,18 +5,21 @@ import { useToast } from './ToastContext';
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 const SLOTS = ['09:00 AM', '10:00 AM', '11:00 AM', '12:00 PM', '02:00 PM', '03:00 PM'];
 
-export default function TimetableManagerView({ user, refreshKey }) {
+export default function TimetableManagerView({ user, refreshKey, campusConfig }) {
     const { showToast } = useToast();
+    const groupsList = campusConfig?.groups?.length ? campusConfig.groups : ['Group A', 'Group B', 'Group C'];
     const [schedules, setSchedules] = useState([]);
     const [rooms, setRooms] = useState([]);
     const [viewMode, setViewMode] = useState(() => (typeof window !== 'undefined' && window.innerWidth <= 768 ? 'cards' : 'grid')); // 'grid' | 'cards'
     const [search, setSearch] = useState('');
-    const [selectedGroup, setSelectedGroup] = useState(user.role === 'STUDENT' ? (user.section || 'Group A') : 'ALL');
+    const [selectedGroup, setSelectedGroup] = useState(user.role === 'STUDENT' ? (user.section || groupsList[0] || 'Group A') : 'ALL');
     const [selectedStatus, setSelectedStatus] = useState(user.role === 'STUDENT' ? 'PUBLISHED' : 'ALL');
     const [showOnlyMine, setShowOnlyMine] = useState(false);
     const [conflictMsg, setConflictMsg] = useState({ ok: null, text: '' });
     const [aiSlots, setAiSlots] = useState([]);
     const [aiLoading, setAiLoading] = useState(false);
+    const [substitutes, setSubstitutes] = useState([]);
+    const [subLoading, setSubLoading] = useState(false);
 
     const [form, setForm] = useState({
         courseCode: '',
@@ -110,9 +113,31 @@ export default function TimetableManagerView({ user, refreshKey }) {
             const r = await api.put(`/api/schedules/${editModal.id}`, editModal);
             showToast(r.data.message || 'Schedule updated!', 'success');
             setEditModal(null);
+            setSubstitutes([]);
             load();
         } catch (err) {
             showToast(err.response?.data?.message || 'Rescheduling conflict detected!', 'error');
+        }
+    };
+
+    const findSubstitutes = async () => {
+        if (!editModal) return;
+        setSubLoading(true);
+        try {
+            const r = await api.get(
+                `/api/ai/suggest-substitute?day=${encodeURIComponent(editModal.day)}&time=${encodeURIComponent(editModal.time)}&absentProfessor=${encodeURIComponent(editModal.professorName || '')}`
+            );
+            const list = r.data?.availableSubstitutes || [];
+            setSubstitutes(list);
+            if (list.length === 0) {
+                showToast('No free substitute faculty found for that slot.', 'warning');
+            } else {
+                showToast(`Found ${list.length} clash-free substitute faculty!`, 'info');
+            }
+        } catch {
+            showToast('Failed to fetch substitute faculty.', 'error');
+        } finally {
+            setSubLoading(false);
         }
     };
 
@@ -178,7 +203,7 @@ export default function TimetableManagerView({ user, refreshKey }) {
                         </button>
                     </div>
                     <button onClick={exportCSV} className="btn btn-emerald">📥 Export CSV</button>
-                    <button onClick={() => window.print()} className="btn btn-slate">🖨️ Print</button>
+                    <button onClick={() => window.print()} className="btn btn-slate">🖨️ Print / Save PDF</button>
                 </div>
             </div>
 
@@ -244,9 +269,7 @@ export default function TimetableManagerView({ user, refreshKey }) {
                         <div>
                             <label className="input-label">Section / Batch</label>
                             <select className="input-base" value={form.groupName} onChange={(e) => setForm({ ...form, groupName: e.target.value })}>
-                                <option>Group A</option>
-                                <option>Group B</option>
-                                <option>Group C</option>
+                                {groupsList.map((g) => <option key={g} value={g}>{g}</option>)}
                             </select>
                         </div>
                         <div>
@@ -337,9 +360,7 @@ export default function TimetableManagerView({ user, refreshKey }) {
                 />
                 <select className="input-base filter-select" value={selectedGroup} onChange={(e) => setSelectedGroup(e.target.value)}>
                     <option value="ALL">All Sections</option>
-                    <option value="Group A">Group A</option>
-                    <option value="Group B">Group B</option>
-                    <option value="Group C">Group C</option>
+                    {groupsList.map((g) => <option key={g} value={g}>{g}</option>)}
                 </select>
                 <select className="input-base filter-select" value={selectedStatus} onChange={(e) => setSelectedStatus(e.target.value)}>
                     <option value="ALL">All Statuses</option>
@@ -358,13 +379,24 @@ export default function TimetableManagerView({ user, refreshKey }) {
             </div>
 
             {/* Weekly Matrix Grid View */}
-            {viewMode === 'grid' && (
+            {viewMode === 'grid' && (() => {
+                const nowDate = new Date();
+                const todayName = nowDate.toLocaleDateString('en-US', { weekday: 'long' });
+                const hr = nowDate.getHours();
+                const currentSlotLabel =
+                    hr === 9 ? '09:00 AM' : hr === 10 ? '10:00 AM' : hr === 11 ? '11:00 AM'
+                    : hr === 12 ? '12:00 PM' : hr === 14 ? '02:00 PM' : hr === 15 ? '03:00 PM' : '';
+                return (
                 <div className="matrix-wrap">
                     <table className="timetable-matrix">
                         <thead>
                             <tr>
                                 <th>Period</th>
-                                {DAYS.map((d) => <th key={d}>{d}</th>)}
+                                {DAYS.map((d) => (
+                                    <th key={d} className={d === todayName ? 'today-th' : ''}>
+                                        {d}{d === todayName ? ' • Today' : ''}
+                                    </th>
+                                ))}
                             </tr>
                         </thead>
                         <tbody>
@@ -373,8 +405,9 @@ export default function TimetableManagerView({ user, refreshKey }) {
                                     <td className="time-col">{slot}</td>
                                     {DAYS.map((day) => {
                                         const cellItems = filtered.filter((s) => s.day === day && s.time === slot);
+                                        const isLiveNow = day === todayName && slot === currentSlotLabel;
                                         return (
-                                            <td key={day}>
+                                            <td key={day} className={`${day === todayName ? 'today-col' : ''} ${isLiveNow ? 'live-slot-now' : ''}`}>
                                                 {cellItems.length === 0 ? (
                                                     <div style={{ color: '#cbd5e1', fontSize: '11px', textAlign: 'center', paddingTop: '22px' }}>—</div>
                                                 ) : (
@@ -435,7 +468,8 @@ export default function TimetableManagerView({ user, refreshKey }) {
                         </tbody>
                     </table>
                 </div>
-            )}
+                );
+            })()}
 
             {/* Cards Grid View */}
             {viewMode === 'cards' && (
@@ -512,9 +546,7 @@ export default function TimetableManagerView({ user, refreshKey }) {
                                 <div>
                                     <label className="input-label">Section</label>
                                     <select className="input-base" value={editModal.groupName} onChange={(e) => setEditModal({ ...editModal, groupName: e.target.value })}>
-                                        <option>Group A</option>
-                                        <option>Group B</option>
-                                        <option>Group C</option>
+                                        {groupsList.map((g) => <option key={g} value={g}>{g}</option>)}
                                     </select>
                                 </div>
                             </div>
@@ -538,8 +570,37 @@ export default function TimetableManagerView({ user, refreshKey }) {
                                     </select>
                                 </div>
                             </div>
+
+                            {/* Faculty Leave / Substitute Picker */}
+                            <div style={{ padding: '10px 12px', borderRadius: '10px', border: '1px solid #ddd6fe', background: 'rgba(124, 58, 237, 0.06)' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                                    <span style={{ fontSize: '12px', fontWeight: 700, color: '#5b21b6' }}>🔄 Faculty Leave / Substitute Assistant</span>
+                                    <button type="button" className="btn btn-ai btn-sm" onClick={findSubstitutes} disabled={subLoading}>
+                                        {subLoading ? 'Scanning…' : 'Find Free Substitute'}
+                                    </button>
+                                </div>
+                                {substitutes.length > 0 && (
+                                    <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '8px' }}>
+                                        {substitutes.map((sub) => (
+                                            <button
+                                                key={sub.id}
+                                                type="button"
+                                                className="btn btn-outline btn-sm"
+                                                onClick={() => setEditModal({
+                                                    ...editModal,
+                                                    professorName: sub.fullName,
+                                                    professorEmail: sub.email || editModal.professorEmail,
+                                                })}
+                                            >
+                                                👨‍🏫 {sub.fullName} ({sub.dayLoad} classes)
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+
                             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '8px' }}>
-                                <button type="button" className="btn btn-outline" onClick={() => setEditModal(null)}>Cancel</button>
+                                <button type="button" className="btn btn-outline" onClick={() => { setEditModal(null); setSubstitutes([]); }}>Cancel</button>
                                 <button type="submit" className="btn btn-primary">Save &amp; Sync</button>
                             </div>
                         </form>

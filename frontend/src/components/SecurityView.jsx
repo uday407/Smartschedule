@@ -3,8 +3,12 @@ import api from '../services/api';
 import { useToast } from './ToastContext';
 import PasswordInput from './PasswordInput';
 
-export default function SecurityView({ user, onUserUpdate }) {
+export default function SecurityView({ user, onUserUpdate, campusConfig }) {
     const { showToast } = useToast();
+    const departmentsList = campusConfig?.departments?.length
+        ? campusConfig.departments
+        : ['Computer Science', 'Artificial Intelligence', 'Information Technology', 'Data Science'];
+    const groupsList = campusConfig?.groups?.length ? campusConfig.groups : ['Group A', 'Group B', 'Group C'];
     const [profile, setProfile] = useState({
         fullName: user.fullName || '',
         email: user.email || (user.username?.includes('@') ? user.username : ''),
@@ -244,30 +248,25 @@ export default function SecurityView({ user, onUserUpdate }) {
                         <div className="modal-grid-2">
                             <div>
                                 <label className="input-label" htmlFor="prof-dept">Department</label>
-                                <select
-                                    id="prof-dept"
-                                    className="input-base"
-                                    value={profile.department}
-                                    onChange={(e) => setProfile({ ...profile, department: e.target.value })}
-                                >
-                                    <option value="Computer Science">Computer Science</option>
-                                    <option value="Artificial Intelligence">Artificial Intelligence</option>
-                                    <option value="Information Technology">Information Technology</option>
-                                    <option value="Data Science">Data Science</option>
-                                </select>
-                            </div>
+                                    <select
+                                        id="prof-dept"
+                                        className="input-base"
+                                        value={profile.department}
+                                        onChange={(e) => setProfile({ ...profile, department: e.target.value })}
+                                    >
+                                        {departmentsList.map((d) => <option key={d} value={d}>{d}</option>)}
+                                    </select>
+                                </div>
                             {user.role === 'STUDENT' ? (
                                 <div>
                                     <label className="input-label" htmlFor="prof-section">Section / Batch (Group)</label>
                                     <select
                                         id="prof-section"
                                         className="input-base"
-                                        value={profile.section || 'Group A'}
+                                        value={profile.section || groupsList[0] || 'Group A'}
                                         onChange={(e) => setProfile({ ...profile, section: e.target.value })}
                                     >
-                                        <option value="Group A">Group A</option>
-                                        <option value="Group B">Group B</option>
-                                        <option value="Group C">Group C</option>
+                                        {groupsList.map((g) => <option key={g} value={g}>{g}</option>)}
                                     </select>
                                 </div>
                             ) : (

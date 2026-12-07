@@ -20,6 +20,7 @@ export default function AnalyticsView({ user, onNavigate, refreshKey }) {
         dayTimeMatrix: {},
     });
     const [todayClasses, setTodayClasses] = useState([]);
+    const [allSchedules, setAllSchedules] = useState([]);
     const [now, setNow] = useState(new Date());
 
     const loadData = useCallback(async () => {
@@ -32,6 +33,7 @@ export default function AnalyticsView({ user, onNavigate, refreshKey }) {
             const weekday = new Date().toLocaleDateString('en-US', { weekday: 'long' });
             const targetDay = DAYS.includes(weekday) ? weekday : 'Monday';
             const list = Array.isArray(schedRes.data) ? schedRes.data : [];
+            setAllSchedules(list);
             setTodayClasses(
                 list.filter((s) => s.day === targetDay && s.status !== 'REJECTED').slice(0, 6)
             );
@@ -66,6 +68,56 @@ export default function AnalyticsView({ user, onNavigate, refreshKey }) {
     const facultyEntries = Object.entries(stats.facultyWorkload || {}).slice(0, 6);
     const maxFacultyVal = Math.max(1, ...facultyEntries.map(([, v]) => v));
 
+    const slotToMins = (t = '') => {
+        const m = t.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+        if (!m) return 0;
+        let h = Number(m[1]) % 12;
+        if (m[3].toUpperCase() === 'PM') h += 12;
+        return h * 60 + Number(m[2]);
+    };
+
+    const nextClassInfo = (() => {
+        const nowDay = now.toLocaleDateString('en-US', { weekday: 'long' });
+        const nowMins = now.getHours() * 60 + now.getMinutes();
+        const relevant = allSchedules
+            .filter((s) => s.status === 'PUBLISHED')
+            .filter((s) => {
+                if (user.role === 'STUDENT' && user.section) return s.groupName === user.section;
+                if (user.role === 'PROFESSOR' && user.fullName) {
+                    return (s.professorName || '').toLowerCase().includes(user.fullName.toLowerCase());
+                }
+                return true;
+            });
+        if (relevant.length === 0) return null;
+
+        const todays = relevant
+            .filter((s) => s.day === nowDay)
+            .sort((a, b) => slotToMins(a.time) - slotToMins(b.time));
+
+        const ongoing = todays.find((s) => {
+            const st = slotToMins(s.time);
+            return nowMins >= st && nowMins < st + 60;
+        });
+        if (ongoing) {
+            return { session: ongoing, badge: '🟢 LIVE NOW', eta: `${slotToMins(ongoing.time) + 60 - nowMins}m remaining` };
+        }
+        const upcomingToday = todays.find((s) => slotToMins(s.time) > nowMins);
+        if (upcomingToday) {
+            const diff = slotToMins(upcomingToday.time) - nowMins;
+            const hrs = Math.floor(diff / 60);
+            const mins = diff % 60;
+            return {
+                session: upcomingToday,
+                badge: '⏰ UP NEXT TODAY',
+                eta: hrs > 0 ? `Starts in ${hrs}h ${mins}m` : `Starts in ${mins} min${mins === 1 ? '' : 's'}`,
+            };
+        }
+        const sortedWeek = [...relevant].sort(
+            (a, b) => DAYS.indexOf(a.day) - DAYS.indexOf(b.day) || slotToMins(a.time) - slotToMins(b.time)
+        );
+        return sortedWeek[0] ? { session: sortedWeek[0], badge: '📅 NEXT SCHEDULED', eta: `${sortedWeek[0].day} @ ${sortedWeek[0].time}` } : null;
+    })();
+
     return (
         <div>
             {/* Academic Hero Banner */}
@@ -95,6 +147,27 @@ export default function AnalyticsView({ user, onNavigate, refreshKey }) {
                     </button>
                 </div>
             </div>
+
+            {/* My Next Class Live Countdown Widget */}
+            {nextClassInfo && (
+                <div className="next-class-banner">
+                    <div>
+                        <div style={{ fontSize: '11px', fontWeight: 800, letterSpacing: '0.06em', color: '#a7f3d0', marginBottom: '4px' }}>
+                            {nextClassInfo.badge} • {nextClassInfo.eta}
+                        </div>
+                        <div style={{ fontSize: '16px', fontWeight: 800 }}>
+                            {nextClassInfo.session.courseCode ? `${nextClassInfo.session.courseCode} • ` : ''}
+                            {nextClassInfo.session.subject}
+                        </div>
+                        <div style={{ fontSize: '12.5px', color: '#d1fae5', marginTop: '3px' }}>
+                            📍 {nextClassInfo.session.roomNumber} • 👨‍🏫 {nextClassInfo.session.professorName} • 🏷️ {nextClassInfo.session.groupName}
+                        </div>
+                    </div>
+                    <button type="button" className="btn btn-outline btn-sm" style={{ background: 'rgba(255,255,255,0.16)', color: '#ffffff', borderColor: 'rgba(255,255,255,0.35)' }} onClick={() => onNavigate('timetable')}>
+                        View Full Schedule →
+                    </button>
+                </div>
+            )}
 
             {/* Academic Quick-Launch Strip */}
             <div className="quick-strip">
