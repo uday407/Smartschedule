@@ -66,6 +66,11 @@ public class EmailService {
     }
 
     public boolean sendVerificationCodeSync(String toEmail, String code) {
+        if (toEmail == null || !toEmail.contains("@")) {
+            lastStatus = "IN_APP_FALLBACK";
+            lastError = "No email address on account; using In-App OTP.";
+            return false;
+        }
         String subject = "🔒 SmartScheduler-Plus: Your Email Verification Code";
         String content = "Welcome to SmartScheduler-Plus by NALLA UDAYKUMAR!\n\n" +
                 "Your 6-digit email verification code is: " + code + "\n\n" +
@@ -81,6 +86,11 @@ public class EmailService {
     }
 
     public boolean sendPasswordResetOtpSync(String toEmail, String code) {
+        if (toEmail == null || !toEmail.contains("@")) {
+            lastStatus = "IN_APP_FALLBACK";
+            lastError = "No email address on account; using In-App OTP.";
+            return false;
+        }
         String subject = "🔐 SmartScheduler-Plus: Password Reset OTP Code";
         String content = "You requested a password reset for your SmartScheduler-Plus account.\n\n" +
                 "Your 6-digit Password Reset OTP is: " + code + "\n\n" +
